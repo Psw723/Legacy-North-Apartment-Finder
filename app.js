@@ -8,7 +8,7 @@ const today=iso(new Date()),day=s=>{const[a,b,c]=s.split('-').map(Number);return
 const MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),nice=s=>{const[a,b,c]=s.split('-').map(Number);return MON[b-1]+' '+c+(a===+today.slice(0,4)||day(s)-day(today)<200?'':', '+a)};
 const bedT=n=>n===0?'Studio':n+' bed',plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const HEART='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.200A4.200 4.200 0 0 1 12 7.200 4.200 4.200 0 0 1 20 9.200C20 15 12 20 12 20Z"/></svg>',CMP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v14H5zM14 5h5v14h-5z"/></svg>';
-let prop,plans,base={},over={},db=null,dbState='wait',where={},homes=[],settings={};
+let updated='',prop,plans,base={},over={},db=null,dbState='wait',where={},homes=[],settings={};
 let saved=new Set(),cmp=[],tab='homes',floor=0,sel=null,showAm=true,undo=[];
 try{const s=JSON.parse(localStorage.getItem('pmf1')||'{}');saved=new Set(s.saved||[]);cmp=s.cmp||[]}catch(e){}
 const keep=()=>{try{localStorage.setItem('pmf1',JSON.stringify({saved:[...saved],cmp}))}catch(e){}};
@@ -116,12 +116,13 @@ function renderList(){
  hits=run(st).sort(SORT[st.sort]);
  $('count').textContent=homes.length?(hits.length===homes.length?`All ${hits.length} units`:plural(hits.length,'unit')+(hits.length===1?' fits':' fit')):'No units listed';
  $('tabh').setAttribute('aria-pressed',tab==='homes');$('tabp').setAttribute('aria-pressed',tab==='plans');
- if(tab==='plans'){$('list').innerHTML=Object.entries(plans).filter(([k,p])=>!st.beds.length||st.beds.includes(p.beds)).map(([k,p])=>{const a=homes.filter(h=>h.plan===k),f=a.length?Math.min(...a.map(h=>h.price)):Math.min(p.fromC||9e9,p.fromP||9e9);
-  return `<div class="home" data-plan="${k}" tabindex="0" role="button">${pic({plan:k,img:p.img})}<div><div class="pr">Plan ${k} <small>from ${money(f)}</small></div><p>${bedT(p.beds)}${p.baths?', '+plural(p.baths,'bath'):''} · ${p.sf.toLocaleString()} sq ft</p><p class="s">${a.length?plural(a.length,'unit')+' available':'No unit numbers loaded. Ask leasing.'}</p><div class="tags">${p.balcony?'<span>Balcony or patio</span>':''}${p.kitchen?`<span>${esc(p.kitchen==='open'?'Open kitchen wall':KIT[p.kitchen].replace(/ \(.*/,''))}</span>`:''}${p.den?'<span>Den</span>':''}${p.extra?`<span>${esc(p.extra)}</span>`:''}</div></div><div></div></div>`}).join('');return}
+ if(tab==='plans'){$('list').innerHTML=Object.entries(plans).filter(([k,p])=>!st.beds.length||st.beds.includes(p.beds)).map(([k,p])=>{const a=homes.filter(h=>h.plan===k),f=a.length?Math.min(...a.map(h=>h.price)):0;
+  return `<div class="home" data-plan="${k}" tabindex="0" role="button">${pic({plan:k,img:p.img})}<div><div class="pr">Plan ${k} <small>${f?'from '+money(f):'none open now'}</small></div><p>${bedT(p.beds)}${p.baths?', '+plural(p.baths,'bath'):''} · ${p.sf.toLocaleString()} sq ft</p><p class="s">${a.length?plural(a.length,'unit')+' available':'No units listed right now.'}</p><div class="tags">${p.balcony?'<span>Balcony or patio</span>':''}${p.kitchen?`<span>${esc(p.kitchen==='open'?'Open kitchen wall':KIT[p.kitchen].replace(/ \(.*/,''))}</span>`:''}${p.den?'<span>Den</span>':''}${p.extra?`<span>${esc(p.extra)}</span>`:''}</div></div><div></div></div>`}).join('');return}
  const m=misses();
  $('list').innerHTML=(hits.length?hits.map(h=>card(h)).join(''):`<div class="empty"><b>Nothing fits every filter.</b><br>${m.length?'These come closest. Each one misses a single thing.':'Remove a filter above, or start again.'} <button data-clear="1" style="margin-top:10px">Clear all filters</button></div>`)+(m.length?`<div class="near"><h2>Almost a match</h2><p>Each unit below misses just one filter.</p></div>`+m.map(x=>card(x[0],x[1])).join(''):'');
 }
-function foot(){$('foot').innerHTML=`<p>Listings as of ${esc(settings.snapshot||prop.snapshot)}. Prices change daily and are not a quote. Layout details are read from floor plan drawings, and walking times are estimates from the site map. Confirm both on a tour.</p><p>Concept demo, not the property's official website.</p><p>Filters describe units, never people. Units marked with an elevator are not certified accessible; ask leasing about accessible units. Equal housing opportunity.</p><button data-desk="1">Leasing desk</button>`}
+const asOf=()=>{if(!updated)return'Listings as of '+esc(settings.snapshot||prop.snapshot)+'.';const d=new Date(updated),old=(Date.now()-d)/36e5>48;return`${old?'<b>These listings may be out of date.</b> ':''}Listings refreshed ${esc(d.toLocaleString('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))} Central from the property's public website.`};
+function foot(){$('foot').innerHTML=`<p>${asOf()} Prices change daily and are not a quote. Layout details are read from floor plan drawings, and walking times are estimates from the site map. Confirm both on a tour.</p><p>Concept demo, not the property's official website.</p><p>Filters describe units, never people. Units marked with an elevator are not certified accessible; ask leasing about accessible units. Equal housing opportunity.</p><button data-desk="1">Leasing desk</button>`}
 
 /* ---------- detail ---------- */
 let pets=0;
@@ -369,7 +370,7 @@ const route=()=>{const m=location.hash.match(/^#home-([\d-]+)$/);if(m&&m[1]!==se
 addEventListener('claude:export',e=>e.detail.setRows('#list',homes.map(h=>({Unit:h.id,Price:money(h.price),Beds:bedT(h.beds),Baths:h.baths??'',SqFt:h.sf,Plan:h.plan,Finish:h.premier?'Premier':'Classic',Ready:h.date,Building:placeT(h),Floor:h.fl,Faces:h.view,Saved:saved.has(h.id)?'Yes':''}))));
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({st,sel,floor,tab}));
 async function start(old={}){
- try{const[a,b]=await Promise.all(['property.json','units.json'].map(f=>fetch(f).then(r=>{if(!r.ok)throw f;return r.json()})));prop=a;plans=b.plans;b.units.forEach(u=>base[u.u]=u)}
+ try{const[a,b]=await Promise.all(['property.json','units.json'].map(f=>fetch(f,{cache:'no-cache'}).then(r=>{if(!r.ok)throw f;return r.json()})));prop=a;plans=b.plans;updated=b.updated||'';b.units.forEach(u=>base[u.u]=u)}
  catch(e){$('count').textContent='The listings did not load. Reload the page to try again.';return}
  prop.stacks.forEach((s,i)=>{s.c=cen(s.pts);const mx=Math.max(...s.u.map(u=>u[1]));s.u.forEach(([u,f])=>where[u]={s:i,x:s.c[0],y:s.c[1],fl:f,max:mx,ph:s.ph,b:s.b,d:s.d,view:s.view,k:s.k})});
  if(old.st)st={...Z(),...old.st};floor=old.floor||0;tab=old.tab||'homes';

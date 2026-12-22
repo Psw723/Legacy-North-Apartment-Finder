@@ -8,3 +8,7 @@ Interactive leasing map. Concept demo, not an official property website.
 - `app.css`: brand colors at the top
 
 Static site, no build step.
+
+## Listings refresh
+
+`.github/workflows/refresh.yml` runs `tools/refresh.py` three times a day. It reads unit numbers, prices and move-in dates from the property's public website, rewrites `units.json` and commits it, and Vercel redeploys. If a page fails or the numbers look wrong, it stops and leaves the listings alone. To run it by hand: Actions, Refresh listings, Run workflow.
