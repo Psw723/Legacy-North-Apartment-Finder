@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Property map finder</title>
+<meta name="claude:search" content="An interactive leasing map for an apartment community. Renters filter units by size, price, move-in date, features, floor, view and distance to amenities, and see them on a drawn site map with every unit number. Includes a guided chooser, side-by-side compare, a shortlist, and a leasing desk where staff update prices and availability. Similar to an apartment availability map or a seat picker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+ <div class="brand"><b id="pname">Unit finder</b><span id="pcity"></span></div>
+ <div class="search"><input id="q" type="search" autocomplete="off" placeholder="Try “2 bed under 1800 with balcony” or a unit number" aria-label="Search units"><div id="sug" hidden></div></div>
+ <nav><button id="bquiz" class="solid">Help me choose</button><button id="bsaved">Saved <b id="nsaved">0</b></button><button id="bdesk">Leasing desk</button></nav>
+</header>
+<div id="bar">
+ <div class="seg" role="group" aria-label="Bedrooms" id="qbeds"></div>
+ <button class="pill" data-sec="price">Price</button>
+ <button class="pill" data-sec="date">Move-in</button>
+ <button class="pill" data-sec="home">Unit</button>
+ <button class="pill" data-sec="loc">Location</button>
+ <button class="pill" data-sec="nice">Nice to have</button>
+ <button class="pill all" data-sec="*">All filters <b id="nf"></b></button>
+</div>
+<div id="chips"></div>
+<main>
+ <section id="side">
+  <div id="listv">
+   <div class="lh"><h1 id="count">Loading units…</h1>
+    <select id="sort" aria-label="Sort units"><option value="match">Best match</option><option value="price">Lowest price</option><option value="pricehi">Highest price</option><option value="date">Soonest move-in</option><option value="size">Largest</option><option value="psf">Lowest price per sq ft</option></select></div>
+   <div class="tabs" role="group" aria-label="Show"><button id="tabh" aria-pressed="true">Units</button><button id="tabp" aria-pressed="false">Floor plans</button></div>
+   <div id="list"></div>
+   <footer id="foot"></footer>
+  </div>
+  <article id="detail" hidden></article>
+ </section>
+ <section id="map" aria-label="Site map">
+  <svg id="svg" role="img" aria-label="Site map with unit numbers"><g id="world"></g></svg>
+  <div id="pins"></div>
+  <div id="floors" role="group" aria-label="Floor"></div>
+  <div id="zoom"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="zf" aria-label="Show whole map">Fit</button></div>
+  <button id="amb" aria-pressed="true">Amenities</button>
+  <div id="pop" hidden></div>
+ </section>
+</main>
+<button id="toggle">Show list</button>
+<div id="tray" hidden></div>
+<div id="veil" hidden></div>
+<div id="panel" role="dialog" aria-modal="true" aria-label="Filters" hidden></div>
+<div id="modal" role="dialog" aria-modal="true" hidden></div>
+<div id="toast" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
