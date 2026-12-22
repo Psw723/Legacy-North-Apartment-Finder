@@ -12,7 +12,7 @@ let updated='',prop,plans,base={},over={},db=null,dbState='wait',where={},homes=
 let saved=new Set(),cmp=[],tab='homes',floor=0,sel=null,showAm=true,undo=[];
 try{const s=JSON.parse(localStorage.getItem('pmf1')||'{}');saved=new Set(s.saved||[]);cmp=s.cmp||[]}catch(e){}
 const keep=()=>{try{localStorage.setItem('pmf1',JSON.stringify({saved:[...saved],cmp}))}catch(e){}};
-const Z=()=>({beds:[],baths:0,min:0,max:0,from:'',to:'',strict:false,sf:0,finish:'',kitchen:[],feat:[],floors:[],view:[],sun:[],phase:[],near:'',nearMin:4,plan:'',nice:[],sort:'match',savedOnly:false});
+const Z=()=>({beds:[],baths:0,min:0,max:0,from:'',to:'',strict:false,sf:0,finish:'',kitchen:[],feat:[],floors:[],view:[],sun:[],phase:[],near:'',nearMin:4,plan:'',hide:[],hideT:[],nice:[],sort:'match',savedOnly:false});
 let st=Z();
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3600)}
 
@@ -22,7 +22,7 @@ const SUN={morning:'Morning sun',midday:'Sun most of the day',afternoon:'Afterno
 const sunOf=d=>d==='S'?['midday']:d==='N'?['soft']:d==='SE'?['morning','midday']:d.includes('W')?['afternoon']:['morning'];
 const DIR={N:'north',S:'south',E:'east',W:'west',NW:'northwest',SE:'southeast',NE:'northeast',SW:'southwest'};
 const KIT={island:'Island',peninsula:'Counter seating (peninsula)',open:'Open wall, room for a table or cart'};
-const NEAR={pool:'Pool',gym:'Fitness',dog:'Dog park or pet spa',package:'Package depot',mail:'Mail',laundry:'Laundry room',office:'Leasing office',work:'Business center',park:'Legacy Park',lounge:'Lounge'};
+const NEAR={pool:'Pool',gym:'Fitness',dog:'Dog park or pet spa',package:'Package depot',mail:'Mail',laundry:'Laundry room',office:'Leasing office',work:'Business center',park:'Legacy Park',lounge:'Lounge',court:'Courtyard'};
 function enrich(r){
  const w=where[r.u],p=plans[r.plan]||{},near={};
  for(const a of prop.amenities){const m=Math.max(1,Math.round(Math.hypot(a.x-w.x,a.y-w.y)*prop.feetPerUnit*1.3/265));if(!near[a.t]||m<near[a.t].m)near[a.t]={m,n:a.n,a}}
@@ -53,6 +53,9 @@ const NICE={...FEAT,
  morning:['Morning sun',h=>h.sun.includes('morning')],afternoon:['Afternoon sun',h=>h.sun.includes('afternoon')],
  npool:['Close to a pool',h=>h.near.pool?.m<=2],ngym:['Close to fitness',h=>h.near.gym?.m<=3],ndog:['Close to the dog park or pet spa',h=>h.near.dog?.m<=4],noff:['Close to the leasing office',h=>h.near.office?.m<=3],
  cheap:['Among the lowest prices for its size',h=>h.price<=q3(h,'price',.34)],big:['Among the largest for its bedrooms',h=>h.sf>=q3(h,'sf',.67)]};
+/* plan types that can be hidden: [button label, chip label, test on a plan, test on a unit] */
+const PTYPE={b0:['Studios','studios',p=>p.beds===0],b1:['1 bedrooms','1 bedrooms',p=>p.beds===1],b2:['2 bedrooms','2 bedrooms',p=>p.beds===2],den:['Plans with a den','plans with a den',p=>!!p.den],open:['Open kitchen wall','open kitchen walls',p=>p.kitchen==='open'],island:['Kitchen island','kitchen islands',p=>p.kitchen==='island'],peninsula:['Kitchen peninsula','kitchen peninsulas',p=>p.kitchen==='peninsula'],nowd:['No washer and dryer spot','plans without in-unit laundry',p=>p.wd===0]};
+const hiddenBy=(k,s=st)=>s.hide.includes(k)?'Plan '+k+' is hidden':(x=>x?'You hid '+PTYPE[x][1]:'')(s.hideT.find(x=>PTYPE[x][2](plans[k]||{})));
 const q3=(h,k,q)=>{const a=homes.filter(x=>x.beds===h.beds).map(x=>x[k]).sort((a,b)=>a-b);return a[Math.floor((a.length-1)*q)]};
 function tests(s){const t=[];
  if(s.savedOnly)t.push([h=>saved.has(h.id),()=>'Not saved']);
@@ -72,6 +75,7 @@ function tests(s){const t=[];
  if(s.phase.length)t.push([h=>s.phase.includes(h.ph),h=>'In '+prop.phaseWord+' '+h.ph]);
  if(s.near)t.push([h=>h.near[s.near]?.m<=s.nearMin,h=>`${h.near[s.near]?.m} min walk to ${(h.near[s.near]?.n||'').toLowerCase()}`]);
  if(s.plan)t.push([h=>h.plan===s.plan,h=>'Plan '+h.plan]);
+ else if(s.hide.length||s.hideT.length)t.push([h=>!hiddenBy(h.plan,s),h=>hiddenBy(h.plan,s),1]);
  return t}
 const run=s=>{const t=tests(s);return homes.filter(h=>t.every(x=>x[0](h)))};
 const score=h=>st.nice.filter(k=>NICE[k][1](h)).length;
@@ -91,7 +95,7 @@ function active(){const a=[],s=st,rm=(k,v)=>()=>{st[k]=Array.isArray(st[k])?st[k
  s.kitchen.forEach(k=>a.push([k==='open'?'Open kitchen wall':KIT[k],rm('kitchen',k),'home']));
  s.feat.forEach(f=>a.push([FEAT[f][0],rm('feat',f),['lift','nostairs','ground','top','off'].includes(f)?'loc':'home']));
  s.floors.forEach(f=>a.push(['Floor '+f,rm('floors',f),'loc']));s.view.forEach(v=>a.push(['Faces: '+VIEW[v].toLowerCase(),rm('view',v),'loc']));s.sun.forEach(v=>a.push([SUN[v],rm('sun',v),'loc']));
- s.phase.forEach(v=>a.push([prop.phaseWord+' '+v,rm('phase',v),'loc']));if(s.near)a.push([`${NEAR[s.near]} within ${s.nearMin} min`,rm('near'),'loc']);if(s.plan)a.push(['Plan '+s.plan,rm('plan'),'home']);
+ s.phase.forEach(v=>a.push([prop.phaseWord+' '+v,rm('phase',v),'loc']));if(s.near)a.push([`${NEAR[s.near]} within ${s.nearMin} min`,rm('near'),'loc']);if(s.plan)a.push(['Plan '+s.plan,rm('plan'),'home']);else{s.hideT.forEach(k=>a.push(['Hiding '+PTYPE[k][1],rm('hideT',k),'home',1]));if(s.hide.length>3)a.push([`Hiding ${s.hide.length} plans`,()=>{st.hide=[]},'home',1]);else s.hide.forEach(k=>a.push(['Hiding plan '+k,rm('hide',k),'home',1]))}
  return a}
 let chipFns=[];
 function bar(){
@@ -111,13 +115,13 @@ function early(h){const g=st.from?day(st.from)-Math.max(day(h.date),day(today)):
 function card(h,why){const n=st.nice.length,g=early(h);
  return `<div class="home" data-u="${esc(h.id)}" tabindex="0" role="button" aria-label="Unit ${esc(h.id)}, ${money(h.price)}">${pic(h)}<div><div class="pr">${money(h.price)} <small>a month</small></div><p><b>${esc(h.id)}</b> · ${bedT(h.beds)}${h.baths?', '+plural(h.baths,'bath'):''} · ${h.sf.toLocaleString()}\u00a0sq\u00a0ft</p><p class="s">${readyT(h)} · Floor ${h.fl} · ${esc(placeT(h))}</p>${why?`<p class="why">${esc(why)}</p>`:''}<div class="tags">${n?`<span class="g">${score(h)} of ${n} nice to haves</span>`:''}${h.balcony?'<span>Balcony</span>':''}${h.kitchen==='island'?'<span>Island</span>':''}${h.premier?'<span>Renovated</span>':''}<span>Faces ${esc(VIEW[h.kind].toLowerCase())}</span>${g?`<span>Ready ${g} days early, ask about a hold</span>`:''}</div></div><div class="act">${heart(h)}${cbtn(h)}</div></div>`}
 function misses(){const t=tests(st);if(t.length<1||hits.length>6)return[];
- return homes.map(h=>[h,t.filter(x=>!x[0](h))]).filter(x=>x[1].length===1).map(([h,f])=>[h,f[0][1](h)]).sort((a,b)=>SORT[st.sort](a[0],b[0])).slice(0,8)}
+ return homes.map(h=>[h,t.filter(x=>!x[0](h))]).filter(x=>x[1].length===1&&!x[1][0][2]).map(([h,f])=>[h,f[0][1](h)]).sort((a,b)=>SORT[st.sort](a[0],b[0])).slice(0,8)}
 function renderList(){
  hits=run(st).sort(SORT[st.sort]);
  $('count').textContent=homes.length?(hits.length===homes.length?`All ${hits.length} units`:plural(hits.length,'unit')+(hits.length===1?' fits':' fit')):'No units listed';
  $('tabh').setAttribute('aria-pressed',tab==='homes');$('tabp').setAttribute('aria-pressed',tab==='plans');
- if(tab==='plans'){$('list').innerHTML=Object.entries(plans).filter(([k,p])=>!st.beds.length||st.beds.includes(p.beds)).map(([k,p])=>{const a=homes.filter(h=>h.plan===k),f=a.length?Math.min(...a.map(h=>h.price)):0;
-  return `<div class="home" data-plan="${k}" tabindex="0" role="button">${pic({plan:k,img:p.img})}<div><div class="pr">Plan ${k} <small>${f?'from '+money(f):'none open now'}</small></div><p>${bedT(p.beds)}${p.baths?', '+plural(p.baths,'bath'):''} · ${p.sf.toLocaleString()} sq ft</p><p class="s">${a.length?plural(a.length,'unit')+' available':'No units listed right now.'}</p><div class="tags">${p.balcony?'<span>Balcony or patio</span>':''}${p.kitchen?`<span>${esc(p.kitchen==='open'?'Open kitchen wall':KIT[p.kitchen].replace(/ \(.*/,''))}</span>`:''}${p.den?'<span>Den</span>':''}${p.extra?`<span>${esc(p.extra)}</span>`:''}</div></div><div></div></div>`}).join('');return}
+ if(tab==='plans'){$('list').innerHTML=Object.entries(plans).filter(([k,p])=>!st.beds.length||st.beds.includes(p.beds)).sort((a,b)=>!!hiddenBy(a[0])-!!hiddenBy(b[0])).map(([k,p])=>{const hb=hiddenBy(k);const a=homes.filter(h=>h.plan===k),f=a.length?Math.min(...a.map(h=>h.price)):0;
+  return `<div class="home${hb?' off':''}" data-plan="${k}" tabindex="0" role="button">${pic({plan:k,img:p.img})}<div><div class="pr">Plan ${k} <small>${f?'from '+money(f):'none open now'}</small></div><p>${bedT(p.beds)}${p.baths?', '+plural(p.baths,'bath'):''} · ${p.sf.toLocaleString()} sq ft</p><p class="s">${a.length?plural(a.length,'unit')+' available':'No units listed right now.'}</p><div class="tags">${p.balcony?'<span>Balcony or patio</span>':''}${p.kitchen?`<span>${esc(p.kitchen==='open'?'Open kitchen wall':KIT[p.kitchen].replace(/ \(.*/,''))}</span>`:''}${p.den?'<span>Den</span>':''}${p.extra?`<span>${esc(p.extra)}</span>`:''}</div>${hb&&!st.hide.includes(k)?`<p class="s">${esc(hb)}</p>`:''}</div><div><button class="hb" data-hide="${k}" ${hb&&!st.hide.includes(k)?'hidden':''} aria-label="${st.hide.includes(k)?'Show':'Hide'} plan ${k}">${st.hide.includes(k)?'Show':'Hide'}</button></div></div>`}).join('');return}
  const m=misses();
  $('list').innerHTML=(hits.length?hits.map(h=>card(h)).join(''):`<div class="empty"><b>Nothing fits every filter.</b><br>${m.length?'These come closest. Each one misses a single thing.':'Remove a filter above, or start again.'} <button data-clear="1" style="margin-top:10px">Clear all filters</button></div>`)+(m.length?`<div class="near"><h2>Almost a match</h2><p>Each unit below misses just one filter.</p></div>`+m.map(x=>card(x[0],x[1])).join(''):'');
 }
@@ -132,7 +136,7 @@ function openHome(u,fly=true){const h=homes.find(x=>x.id===u);if(!h){toast(`${u}
  try{history.replaceState(null,'','#home-'+u)}catch(e){}}
 function closeHome(){sel=null;$('listv').hidden=false;$('detail').hidden=true;document.body.classList.remove('det');marks();try{history.replaceState(null,'','#')}catch(e){}}
 function drawDetail(h){const f={...prop.fees,...settings.fees},p=plans[h.plan],same=homes.filter(x=>x.plan===h.plan&&x.id!==h.id).length;
- const must=active().filter(x=>x[2]!=='beds').map(x=>x[0]),nh=Object.entries(h.near).filter(([k])=>['pool','gym','dog','mail','package','laundry','office','park'].includes(k)).sort((a,b)=>a[1].m-b[1].m);
+ const must=active().filter(x=>x[2]!=='beds'&&!x[3]).map(x=>x[0]),nh=Object.entries(h.near).filter(([k])=>['pool','gym','dog','mail','package','laundry','office','park'].includes(k)).sort((a,b)=>a[1].m-b[1].m);
  $('detail').innerHTML=`<div class="dh"><button data-back="1">Back to list</button><span style="display:flex;gap:6px">${heart(h)}${cbtn(h)}</span></div>
  <div class="dt"><h2>${esc(h.id)}</h2><b>${money(h.price)} <small>a month</small></b></div>
  <p style="margin:4px 0">${bedT(h.beds)}${h.baths?', '+plural(h.baths,'bath'):''} · ${h.sf.toLocaleString()} sq ft · ${readyT(h)}</p>
@@ -140,10 +144,10 @@ function drawDetail(h){const f={...prop.fees,...settings.fees},p=plans[h.plan],s
  <div class="cta"><button class="solid" data-ask="${esc(h.id)}">Copy a tour request</button><button data-map="${esc(h.id)}">Show on map</button></div>
  ${st.nice.length||must.length?`<h3>How it fits</h3><ul class="ck">${must.map(m=>`<li>${esc(m)}</li>`).join('')}${st.nice.map(k=>`<li class="${NICE[k][1](h)?'':'no'}">${esc(NICE[k][0])}${NICE[k][1](h)?'':': no'}</li>`).join('')}</ul>`:''}
  <h3>The unit</h3><dl><dt>Finish</dt><dd>${h.premier?'Premier, renovated':'Classic'}</dd><dt>Kitchen</dt><dd>${esc(KIT[h.kitchen]||'Ask leasing')}</dd><dt>Balcony</dt><dd>${h.balcony?'Yes':'Not on the plan'}</dd><dt>Laundry</dt><dd>${h.wd?'Washer and dryer spot in the unit':h.wd===0?'None on the plan, shared laundry rooms on site':'Ask leasing'}</dd>${h.den?'<dt>Den</dt><dd>Yes</dd>':''}${h.extra?`<dt>Also</dt><dd>${esc(h.extra)}</dd>`:''}</dl>
- <h3>Where it is</h3><dl><dt>Building</dt><dd>${esc(placeT(h))}</dd><dt>Floor</dt><dd>${h.fl}${h.top?', top floor':''}</dd><dt>Getting up</dt><dd>${h.fl===1?'Ground floor':h.lift===1?'Elevator in the building':h.lift===0?'Stairs only, no elevator on the map':'Ask leasing. The nearest elevator is in the next building.'}</dd><dt>Faces</dt><dd>${esc(DIR[h.d][0].toUpperCase()+DIR[h.d].slice(1))}, toward ${esc(h.view)}</dd><dt>Light</dt><dd>${esc(h.sun.map(x=>SUN[x]).join(', '))}</dd></dl>
+ <h3>Where it is</h3><dl><dt>Building</dt><dd>${esc(placeT(h))}</dd><dt>Floor</dt><dd>${h.fl}${h.top?', top floor':''}</dd><dt>Getting up</dt><dd>${h.fl===1?'Ground floor':h.lift===1?'Elevator in the building':h.lift===0?'Stairs only, no elevator on the map':'Ask leasing. The nearest elevator is in the next building.'}</dd><dt>Faces</dt><dd>${esc(DIR[h.d][0].toUpperCase()+DIR[h.d].slice(1))}, toward ${esc(h.view)}</dd><dt>Light</dt><dd>${esc(h.sun.map(x=>SUN[x]).join(', '))}</dd></dl>${unitLinks(h)}
  <h3>Walk to</h3><dl>${nh.map(([k,v])=>`<dt>${v.m} min</dt><dd>${esc(v.n)}</dd>`).join('')}</dl>
  <h3>What you'd pay</h3><div class="cost" id="cost"></div>
- ${same?`<p><button data-same="${esc(h.plan)}">See ${same} more with this plan</button></p>`:''}`;
+ <div class="cta">${same?`<button data-same="${esc(h.plan)}">See ${same} more with this plan</button>`:''}<button data-hide="${esc(h.plan)}">${st.hide.includes(h.plan)?'Show':'Hide'} plan ${esc(h.plan)}</button></div>`;
  cost(h,f)}
 function cost(h,f){f=f||{...prop.fees,...settings.fees};$('cost').innerHTML=`<div><span>Listed price</span><span>${money(h.price)}</span></div><div class="step"><span>Pets</span><span>${pets}<button data-pet="-1" aria-label="Fewer pets">−</button><button data-pet="1" aria-label="More pets">+</button></span></div>${pets?`<div><span>Pet rent</span><span>${money(f.petRent*pets)}</span></div>`:''}<div class="t"><span>Each month</span><span>${money(h.price+f.petRent*pets)}</span></div><div style="margin-top:10px"><span>Application fee</span><span>${money(f.application)}</span></div><div><span>Admin fee</span><span>${money(f.admin)}</span></div>${pets?`<div><span>One-time pet fee, per pet</span><span>${money(f.petFee*pets)}</span></div>`:''}<div class="t"><span>To move in, with the first month</span><span>${money(h.price+f.petRent*pets+f.application+f.admin+f.petFee*pets)}</span></div><p class="cap" style="margin:8px 0 0">Not included: water, sewer and trash by usage, electricity, renter's insurance, parking and any deposit.</p>`}
 async function ask(list){const c={...prop.contact,...settings.contact};
@@ -161,7 +165,7 @@ function sections(){const bs=[...new Set(Object.values(plans).map(p=>p.beds))].s
  beds:`<h2>Bedrooms</h2><div class="opts">${bs.map(b=>opt('beds',b,bedT(b))).join('')}</div>`,
  price:`<h2>Monthly price</h2><div class="hist" aria-hidden="true">${bins.map((n,i)=>{const a=lo+i*50;return `<i class="${n&&(!st.max||a<=st.max)&&(!st.min||a+50>st.min)?'on':''}" style="height:${n/mx*100}%"></i>`}).join('')}</div><p class="n">Units at each price, ${money(lo)} to ${money(hi)}</p><div class="two" style="margin-top:10px"><label>Lowest<input id="fmin" type="number" inputmode="numeric" step="25" placeholder="Any" value="${st.min||''}"></label><label>Highest<input id="fmax" type="number" inputmode="numeric" step="25" placeholder="Any" value="${st.max||''}"></label></div><div class="opts" style="margin-top:10px">${[1200,1400,1600,1800].map(v=>`<button data-max="${v}" aria-pressed="${st.max===v}">Up to ${money(v)}<small>${cnt({min:0,max:v})}</small></button>`).join('')}</div>`,
  date:`<h2>Move-in window</h2><div class="two" style="margin-top:8px"><label>Earliest<input id="ffrom" type="date" value="${st.from}"></label><label>Latest<input id="fto" type="date" value="${st.to}"></label></div><div class="opts" style="margin-top:10px">${[0,1,2,3].map(i=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+i);const a=i?iso(d):today,e=iso(new Date(d.getFullYear(),d.getMonth()+1,0));return `<button data-from="${a}" data-to="${e}" aria-pressed="${st.from===a&&st.to===e}">${i?MON[d.getMonth()]:'This month'}<small>${cnt({from:a,to:e})}</small></button>`}).join('')}</div><label style="display:flex;gap:10px;align-items:center;margin-top:12px;min-height:44px"><input type="checkbox" id="fstrict" ${st.strict?'checked':''}>Only units that open up inside this window</label><p class="n">Otherwise you see every unit ready by your latest date, and early ones are marked because leasing may not hold them.</p>`,
- home:`<h2>The unit</h2><h3>Layout</h3><div class="opts">${opt('baths',2,'2+ baths',false)}${['balcony','wd','den'].map(k=>opt('feat',k,FEAT[k][0])).join('')}</div><h3>Kitchen</h3><div class="opts">${Object.keys(KIT).map(k=>opt('kitchen',k,KIT[k])).join('')}</div><h3>Finish</h3><div class="opts">${opt('finish','premier','Premier, renovated',false)}${opt('finish','classic','Classic',false)}</div><div class="two" style="margin-top:12px"><label>Smallest size, sq ft<input id="fsf" type="number" inputmode="numeric" step="50" placeholder="Any" value="${st.sf||''}"></label><label>Floor plan<select id="fplan"><option value="">Any plan</option>${Object.keys(plans).map(k=>`<option ${st.plan===k?'selected':''}>${k}</option>`).join('')}</select></label></div>`,
+ home:`<h2>The unit</h2><h3>Layout</h3><div class="opts">${opt('baths',2,'2+ baths',false)}${['balcony','wd','den'].map(k=>opt('feat',k,FEAT[k][0])).join('')}</div><h3>Kitchen</h3><div class="opts">${Object.keys(KIT).map(k=>opt('kitchen',k,KIT[k])).join('')}</div><h3>Finish</h3><div class="opts">${opt('finish','premier','Premier, renovated',false)}${opt('finish','classic','Classic',false)}</div><div class="two" style="margin-top:12px"><label>Smallest size, sq ft<input id="fsf" type="number" inputmode="numeric" step="50" placeholder="Any" value="${st.sf||''}"></label><label>Floor plan<select id="fplan"><option value="">Any plan</option>${Object.keys(plans).map(k=>`<option ${st.plan===k?'selected':''}>${k}</option>`).join('')}</select></label></div><h3>Hide plan types</h3><p class="n">Tap what you don't want. Tap again to bring it back.</p><div class="opts hid">${Object.keys(PTYPE).filter(k=>Object.values(plans).some(PTYPE[k][2])).map(k=>`<button data-k="hideT" data-a="1" data-v="${k}" aria-pressed="${st.hideT.includes(k)}">${PTYPE[k][0]}</button>`).join('')}</div><h3>Hide floor plans</h3>${[0,1,2].map(b=>{const l=Object.keys(plans).filter(k=>plans[k].beds===b);return l.length?`<p class="n">${b?b+' bedroom':'Studio'}</p><div class="opts hid pls">${l.map(k=>`<button data-k="hide" data-a="1" data-v="${k}" aria-pressed="${st.hide.includes(k)}" ${st.hideT.some(x=>PTYPE[x][2](plans[k]))?'disabled':''} aria-label="Hide plan ${k}, ${plans[k].sf} square feet">${k}</button>`).join('')}</div>`:''}).join('')}${st.plan&&(st.hide.length||st.hideT.length)?`<p class="n">You're viewing plan ${esc(st.plan)} only, so hidden plans don't apply right now.</p>`:''}`,
  loc:`<h2>Location in the community</h2><h3>Floor</h3><div class="opts">${[1,2,3,4,5].map(f=>opt('floors',f,f)).join('')}${opt('feat','top',FEAT.top[0])}</div><h3>Getting to the door</h3><div class="opts">${['nostairs','lift'].map(k=>opt('feat',k,FEAT[k][0])).join('')}</div><h3>Windows face</h3><div class="opts">${Object.keys(VIEW).map(k=>opt('view',k,VIEW[k])).join('')}</div><h3>Natural light</h3><div class="opts">${Object.keys(SUN).map(k=>opt('sun',k,SUN[k])).join('')}</div><h3>${esc(prop.phaseWord)}</h3><div class="opts">${[...new Set(prop.stacks.map(s=>s.ph))].sort().map(p=>opt('phase',p,p)).join('')}</div><div class="two" style="margin-top:14px"><label>Close to<select id="fnear"><option value="">Anything</option>${Object.keys(NEAR).map(k=>`<option value="${k}" ${st.near===k?'selected':''}>${NEAR[k]}</option>`).join('')}</select></label><label>Within<select id="fnm">${[1,2,3,4,6,8].map(m=>`<option value="${m}" ${st.nearMin===m?'selected':''}>${m} min walk</option>`).join('')}</select></label></div>`,
  nice:`<h2>Nice to have</h2><p class="n">These never hide a unit. They move the best matches to the top.</p><div class="opts" style="margin-top:10px">${Object.keys(NICE).map(k=>`<button data-k="nice" data-v="${k}" data-a="1" aria-pressed="${st.nice.includes(k)}">${esc(NICE[k][0])}</button>`).join('')}</div>`}}
 function drawPanel(){const s=sections(),keys=sec==='*'?['beds','price','date','home','loc','nice']:[sec],old=$('panel').querySelector('.pb')?.scrollTop||0;
@@ -173,16 +177,18 @@ function closeAll(){$('panel').hidden=true;$('modal').hidden=true;$('veil').hidd
 function modal(html,sm){$('panel').hidden=true;$('modal').className=sm?'sm':'';$('modal').innerHTML=html;$('modal').hidden=false;$('veil').hidden=false;$('veil').classList.remove('lite');$('modal').scrollTop=0}
 $('panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.done){closeAll();return}
- if(d.clear){const z=Z();if(sec==='*'){st={...z,sort:st.sort}}else({price:['min','max'],date:['from','to','strict'],home:['baths','sf','finish','kitchen','plan'],loc:['floors','view','sun','phase','near'],nice:['nice']}[sec]||[]).forEach(k=>st[k]=z[k]);if(sec==='home')st.feat=st.feat.filter(f=>!['balcony','wd','den','bath2'].includes(f));if(sec==='loc')st.feat=st.feat.filter(f=>['balcony','wd','den','bath2'].includes(f))}
+ if(d.clear){const z=Z();if(sec==='*'){st={...z,sort:st.sort}}else({price:['min','max'],date:['from','to','strict'],home:['baths','sf','finish','kitchen','plan','hide','hideT'],loc:['floors','view','sun','phase','near'],nice:['nice']}[sec]||[]).forEach(k=>st[k]=z[k]);if(sec==='home')st.feat=st.feat.filter(f=>!['balcony','wd','den','bath2'].includes(f));if(sec==='loc')st.feat=st.feat.filter(f=>['balcony','wd','den','bath2'].includes(f))}
  else if(d.max)st.max=st.max===+d.max?0:+d.max,st.min=0;
  else if(d.from){const on=st.from===d.from&&st.to===d.to;st.from=on?'':d.from;st.to=on?'':d.to}
- else if(d.k){const v=/^\d+$/.test(d.v)&&d.k!=='plan'?+d.v:d.v;st[d.k]=d.a?flip(st[d.k],v):st[d.k]===v?Z()[d.k]:v}
+ else if(d.k){const v=/^\d+$/.test(d.v)&&!['plan','hide','hideT'].includes(d.k)?+d.v:d.v;st[d.k]=d.a?flip(st[d.k],v):st[d.k]===v?Z()[d.k]:v}
  update();drawPanel()});
 $('panel').addEventListener('change',e=>{const t=e.target,v=t.value;
  ({fmin:()=>st.min=+v||0,fmax:()=>st.max=+v||0,ffrom:()=>{st.from=v;if(st.to&&st.to<v)st.to=''},fto:()=>st.to=v,fstrict:()=>st.strict=t.checked,fsf:()=>st.sf=+v||0,fplan:()=>st.plan=v,fnear:()=>st.near=v,fnm:()=>st.nearMin=+v}[t.id]||(()=>{}))();update();drawPanel()});
 
 /* ---------- search box ---------- */
-function parse(q){const s={},f=[],t=' '+q.toLowerCase().replace(/[,$]/g,'')+' ';let m;
+function parse(q){const s={},f=[],hp=[],ht=[];let t=' '+q.toLowerCase().replace(/[,$]/g,'')+' ',m;
+ t=t.replace(/\b(?:no|not|hide|exclude|without|except)\s+(?:any\s+|a\s+)?(?:(studios?|(?:1|one|2|two)[\s-]*(?:bed(?:room)?|br)s?|(?:kitchen )?islands?|peninsulas?|dens?)|(?:floor ?)?(?:plans?\s+)?(e[a-z]|[12][a-z]{1,2}))\b/g,(a,k,pl)=>{if(k)ht.push(/^st/.test(k)?'b0':/^(1|one)/.test(k)?'b1':/^(2|two)/.test(k)?'b2':/island/.test(k)?'island':/^pen/.test(k)?'peninsula':'den');else if(plans[pl.toUpperCase()])hp.push(pl.toUpperCase());else return a;return' '});
+ if(hp.length)s.hide=hp;if(ht.length)s.hideT=ht;
  if(/studio|efficien/.test(t))s.beds=[0];if(m=t.match(/(\d|one|two)[\s-]*(?:bed|br|bd)/))s.beds=[...(s.beds||[]),m[1]==='one'?1:m[1]==='two'?2:+m[1]];
  if(m=t.match(/(?:under|below|less than|max|up to|<)\s*(\d+(?:\.\d+)?k?)/))s.max=/k$/.test(m[1])?parseFloat(m[1])*1000:+m[1];
  if(m=t.match(/(?:over|above|at least|min|from)\s*(\d{3,5})(?!\s*(?:sq|sf))/))s.min=+m[1];if(m=t.match(/(\d{3,4})\s*(?:sq|sf)/))s.sf=+m[1];
@@ -195,11 +201,11 @@ function parse(q){const s={},f=[],t=' '+q.toLowerCase().replace(/[,$]/g,'')+' ';
 let sugs=[];
 function suggest(){const q=$('q').value.trim();sugs=[];if(!q){$('sug').hidden=true;return}
  const p=parse(q),lab=()=>{const o=st;st={...Z(),...p};const a=active().map(x=>x[0]).join(', ');st=o;return a};
- if(Object.keys(p).length)sugs.push([`Filter: ${lab()}`,plural(run({...Z(),...p}).length,'unit'),()=>{st={...Z(),...p,nice:st.nice,sort:st.sort};closeHome();update();fitHits()}]);
+ if(Object.keys(p).length)sugs.push([`Filter: ${lab()}`,plural(run({...Z(),...p}).length,'unit'),()=>{st={...Z(),...p,hide:[...new Set([...st.hide,...(p.hide||[])])],hideT:[...new Set([...st.hideT,...(p.hideT||[])])],nice:st.nice,sort:st.sort};closeHome();update();fitHits()}]);
  const k=q.toLowerCase().replace(/^#|unit\s*/g,'');
  if(/\d/.test(k)){const l=Object.keys(where).filter(u=>u.includes(k)||u.replace('-','').includes(k)),av=l.filter(u=>homes.some(h=>h.id===u));[...av,...l.filter(u=>!av.includes(u))].slice(0,5).forEach(u=>{const h=homes.find(x=>x.id===u);sugs.push(['Unit '+u,h?money(h.price)+', '+readyT(h).toLowerCase():'Not listed now',()=>h?openHome(u):showStack(where[u].s,u,true)])})}
  Object.keys(plans).filter(x=>x.toLowerCase()===k||('plan '+x.toLowerCase())===k).forEach(x=>sugs.push(['Plan '+x,plural(homes.filter(h=>h.plan===x).length,'unit'),()=>{st={...Z(),plan:x};update();fitHits()}]));
- if(k.length>2)prop.amenities.filter(a=>a.n.toLowerCase().includes(k)&&a.t!=='mail').slice(0,3).forEach(a=>sugs.push([a.n,'On the map',()=>{document.body.classList.remove('lst');showAm=true;amen();flyTo(a.x,a.y,1.5)}]));
+ if(k.length>2)prop.amenities.filter(a=>a.n.toLowerCase().includes(k)&&!['mail','trash','entry'].includes(a.t)).slice(0,3).forEach(a=>sugs.push([a.n,'On the map',()=>openPlace(prop.amenities.indexOf(a),true)]));
  $('sug').innerHTML=sugs.length?sugs.map((s,i)=>`<button data-i="${i}" class="${i?'':'on'}">${esc(s[0])} <small>${esc(s[1])}</small></button>`).join(''):'<button disabled>No match. Try a unit number, a price or a feature.</button>';$('sug').hidden=false}
 const pick=i=>{const s=sugs[i];if(!s)return;$('sug').hidden=true;$('q').value='';$('q').blur();s[2]()};
 $('q').addEventListener('input',suggest);$('q').addEventListener('focus',suggest);$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();pick(0)}if(e.key==='Escape')$('sug').hidden=true});
@@ -229,13 +235,36 @@ const view={k:.4,x:0,y:0};let cells=[],lastK=0;
 const cen=p=>{let a=0,x=0,y=0;for(let i=0;i<p.length;i++){const[q,r]=p[i],[s,t]=p[(i+1)%p.length],c=q*t-s*r;a+=c;x+=(q+s)*c;y+=(r+t)*c}return[x/(3*a),y/(3*a)]};
 function buildMap(){const m=prop.map,R=(a,c)=>a.map(r=>`<rect class="${c}" x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" rx="${r[4]||0}"/>`).join('');
  const bl={};prop.stacks.forEach(s=>{(bl[s.ph+'|'+s.b]??=[]).push(s.c)});
- $('world').innerHTML='<defs><pattern id="stall" width="9" height="44" patternUnits="userSpaceOnUse"><path d="M0 0V15M0 29V44" stroke="var(--block)" stroke-width="1.1" opacity=".75"/></pattern></defs>'+R(m.blocks,'blk')+R(m.paving,'pav')+m.paving.map(r=>`<rect fill="url(#stall)" x="${r[0]+3}" y="${r[1]+3}" width="${r[2]-6}" height="${r[3]-6}"/><text class="pk" x="${r[0]+r[2]/2}" y="${r[1]+r[3]/2}">${Math.min(r[2],r[3])>70?'Parking':''}</text>`).join('')+R(m.courts,'crt')+R(m.green,'grn')+R(m.pools,'wat')+m.water.map(d=>`<path class="wat" d="${d}"/>`).join('')
+ $('world').innerHTML='<defs><pattern id="stall" width="9" height="44" patternUnits="userSpaceOnUse"><path d="M0 0V15M0 29V44" stroke="var(--block)" stroke-width="1.1" opacity=".75"/></pattern></defs>'+R(m.blocks,'blk')+R(m.paving,'pav')+m.paving.map(r=>`<rect fill="url(#stall)" x="${r[0]+3}" y="${r[1]+3}" width="${r[2]-6}" height="${r[3]-6}"/><text class="pk" x="${r[0]+r[2]/2}" y="${r[1]+r[3]/2}">${Math.min(r[2],r[3])>70?'Parking':''}</text>`).join('')+R(m.courts,'crt')+R(m.green,'grn')+R(m.pools,'wat')+m.water.map(d=>`<path class="wat" d="${d}"/>`).join('')+(m.land||[]).map(([c,d,w])=>`<path class="land l-${c}" d="${d}"${w?` style="fill:none;stroke-width:${w}"`:''}/>`).join('')
  +m.streets.map(([t,x,y,a])=>`<text class="st" transform="translate(${x} ${y}) rotate(${a})">${esc(t)}</text>`).join('')
  +m.extra.map(([a,b,c,d,t])=>`<rect class="crt" stroke="var(--soft)" stroke-width=".6" x="${a}" y="${b}" width="${c-a}" height="${d-b}"/>`).join('')
  +prop.stacks.map((s,i)=>`<polygon class="cell p${s.ph}" data-s="${i}" points="${s.pts.map(p=>p.join()).join(' ')}"/>`).join('')
  +`<g id="lifts">${m.stairs.map(([x,y])=>`<path class="stair" d="M${x-5} ${y+4}h3v-3h3v-3h4"/>`).join('')}${m.lifts.map(([x,y])=>`<rect class="lift" x="${x-5}" y="${y-5}" width="10" height="10" rx="2"/><text class="liftt" x="${x}" y="${y+.3}">E</text>`).join('')}</g><g id="nums"></g><g id="bls">${Object.entries(bl).map(([k,c])=>`<text class="bl" x="${sum(c.map(p=>p[0]))/c.length}" y="${Math.min(...c.map(p=>p[1]))-26}">Bldg ${k.split('|')[1]}</text>`).join('')}</g><g id="ams"></g>`;
  cells=[...$('world').querySelectorAll('.cell')];amen()}
-function amen(){$('amb').setAttribute('aria-pressed',showAm);$('ams').innerHTML=showAm?prop.amenities.map(a=>`<circle class="amd ${st.near===a.t?'on':''}" data-t="${a.t}" cx="${a.x}" cy="${a.y}"/>`+(a.t==='mail'?'':`<text class="am" data-t="${a.t}" x="${a.x}" y="${a.y}" dy="${a.n==='Pet Spa'?'-1.1em':'1.3em'}">${esc(a.n)}</text>`)).join(''):''}
+/* icons are drawn on a 16 by 16 grid */
+const ICON={pool:'M1 6c2-2 3-2 5 0s3 2 5 0 3-1 4 0M1 11c2-2 3-2 5 0s3 2 5 0 3-1 4 0',gym:'M1 8h14M4 4v8M12 4v8M2 6v4M14 6v4',dog:'M8 8c3 0 5 5 3 6-1 .6-2-.5-3-.5S6 14.600 5 14c-2-1 0-6 3-6M3 6v1.500M6 2.500V4.500M10 2.500V4.500M13 6v1.500',work:'M3 3h10v7H3zM1 13h14',lounge:'M8 1c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 1 .5 2 1 2 1-1 1-3 1-6',sport:'M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1M8 1c-1 5 0 8 6 10M2 5c5 0 8 2 9 9',park:'M8 15V9M8 1l4 5h-2l3 4H3l3-4H4z',court:'M8 15V8M8 1a4 4 0 0 0-3 7c1 1 5 1 6 0a4 4 0 0 0-3-7',mail:'M1 3h14v10H1zM1 4l7 5 7-5',package:'M2 5l6-3 6 3v7l-6 3-6-3zM2 5l6 3 6-3M8 8v7',laundry:'M2 1h12v14H2zM8 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7M4 3h2',office:'M5 11a3.500 3.500 0 1 1 2-2l7 0v3M11 9v2',wc:'M5 2v0M5 5v5M3 7h4M5 10v5M11 2v0M11 5v10M9 7h4',trash:'M2 4h12M6 4V2h4v2M4 4l1 11h6l1-11',entry:'M4 15V1h8v14M1 15h14M9 8v1'};
+const BIG=['pool','dog','gym','park','office','sport'],SMALL=['mail','trash','entry','wc'];
+const amMin=t=>t===st.near?0:BIG.includes(t)?.6:t==='trash'||t==='entry'?1.7:SMALL.includes(t)?1.35:.95,labMin=t=>t===st.near?0:BIG.includes(t)?.6:SMALL.includes(t)?2.6:1.2;
+const short=a=>a.t==='court'?a.n.split(',')[0]:a.t==='entry'?'Entry':a.n;
+function amen(){$('ams').innerHTML=showAm?prop.amenities.map((a,i)=>`<g class="amd ${st.near===a.t?'on':''}" data-t="${a.t}" data-p="${i}" transform="translate(${a.x} ${a.y})"><g class="ic"><circle r="11"/><path transform="translate(-7 -7) scale(.875)" d="${ICON[a.t]||''}"/></g></g>`+`<text class="am" data-t="${a.t}" x="${a.x}" y="${a.y}" dy="${a.n==='Pet Spa'?'-1.3em':'2em'}">${esc(short(a))}</text>`).join(''):''}
+
+/* ---------- places, Street View ---------- */
+const geo=(x,y)=>{const g=prop.geo;return[g.lat[0]*x+g.lat[1]*y+g.lat[2],g.lng[0]*x+g.lng[1]*y+g.lng[2]]},MU=.255;/* meters per map unit */
+function street(x,y,name){let b=null;const scan=only=>{for(const[n,p]of prop.geo.roads){if(only&&!only.startsWith(n))continue;for(let i=1;i<p.length;i++){const[a,c]=p[i-1],[d,e]=p[i],l=(d-a)**2+(e-c)**2,u=l?clamp(((x-a)*(d-a)+(y-c)*(e-c))/l,0,1):0,X=a+u*(d-a),Y=c+u*(e-c),D=Math.hypot(X-x,Y-y);if(!b||D<b.D)b={X,Y,D,n}}}};if(name)scan(name);if(!b)scan();return b}
+function links(x,y,o={}){if(!prop.geo)return'';const s=street(x,y,o.name),[la,ln]=geo(s.X,s.Y),[pa,pn]=geo(x,y),h=(Math.atan2(x-s.X,s.Y-y)*180/Math.PI+360)%360,up=o.fl?Math.round(clamp(Math.atan2((o.fl-1)*3.1,Math.max(s.D*MU,8))*57.3,0,45)):5;
+ const sv=`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${la.toFixed(6)},${ln.toFixed(6)}&heading=${Math.round(h)}&pitch=${up}&fov=80`,sat=`https://www.google.com/maps/@?api=1&map_action=map&center=${pa.toFixed(6)},${pn.toFixed(6)}&zoom=20&basemap=satellite`;
+ return`<div class="cta ext"><a href="${esc(sv)}" target="_blank" rel="noopener">Street View</a><a href="${esc(sat)}" target="_blank" rel="noopener">Satellite</a></div><p class="cap">${o.name?`Street View opens on ${esc(s.n)}, facing this side of the building.`:`Street View opens on ${esc(s.n)}, the closest street, and may not see this spot. Satellite shows it from above.`} Google's photos can be a few years old.</p>`}
+const unitLinks=h=>links(...prop.stacks[h.s].c,{name:h.kind==='street'?h.view:'',fl:h.fl});
+const facing=a=>homes.filter(h=>(a.v||[]).includes(h.ph+'|'+h.view)&&(!floor||h.fl===floor)).sort((x,y)=>x.price-y.price);
+function openPlace(i,fly){const a=prop.amenities[i];if(!a)return;hidePop();document.body.classList.remove('lst');if(!showAm){showAm=true;amen()}
+ const f=facing(a),h=sel&&homes.find(x=>x.id===sel),m=h&&Math.max(1,Math.round(Math.hypot(a.x-h.x,a.y-h.y)*prop.feetPerUnit*1.3/265));
+ $('pop').hidden=false;$('pop').scrollTop=0;$('pop').innerHTML=`<button class="x" data-px="1" aria-label="Close">×</button><h3>${esc(a.n)}</h3>${m?`<p>About ${m} min walk from ${esc(h.id)}</p>`:''}${(a.i||[]).length?`<ul class="pl">${a.i.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${links(a.x,a.y)}${(a.v||[]).length?`<h4>${f.length?plural(f.length,'open unit')+(f.length===1?' faces':' face')+' this':'No open units face this right now'}</h4>`+f.map(x=>`<button class="fl" data-go="${esc(x.id)}"><span><b>${esc(x.id)}</b> · floor ${x.fl}</span><span>${money(x.price)}, ${bedT(x.beds).toLowerCase()}</span></button>`).join(''):''}`;
+ if(fly||view.k<1.2)flyTo(a.x,a.y,Math.max(view.k,2),innerWidth<=760?.22:.35);amen();$('ams').querySelector(`[data-p="${i}"]`)?.classList.add('on');lastK=0;place()}
+function placeList(){const G=[['Pools',['pool']],['Courtyards',['court']],['Parks and pets',['park','dog']],['Fitness and sport',['gym','sport']],['Lounges and work',['lounge','work']],['Everyday',['office','package','laundry','wc','mail']]];
+ modal(`<div class="mh"><div><h2>Amenities and courtyards</h2><p>Tap one to see it on the map, what's there and which open units face it.</p></div><button data-x="1">Close</button></div><p><button id="amt">${showAm?'Hide amenities on the map':'Show amenities on the map'}</button></p><div class="places">${G.map(([n,ts])=>`<section><h3>${n}</h3>${prop.amenities.map((a,i)=>[a,i]).filter(([a])=>ts.includes(a.t)).map(([a,i])=>{const f=(a.v||[]).length?facing(a).length:0;return`<button data-pl="${i}"><span>${esc(a.n)}${a.t==='mail'||a.t==='laundry'?`<small> near building ${esc(nearB(a))}</small>`:''}</span>${f?`<small>${plural(f,'open unit')} facing</small>`:''}</button>`}).join('')}</section>`).join('')}</div>${prop.more?`<h3 style="margin-top:20px">Also listed by the property, not marked on its map</h3><ul class="pl">${prop.more.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<p class="cap">Drawn from the property's site map, website and photos. ${prop.source?`<a href="${esc(prop.source)}" target="_blank" rel="noopener">See the property's amenity photos</a>`:''}</p>`);
+ $('amt').onclick=()=>{showAm=!showAm;amen();lastK=0;place();closeAll()};
+ $('modal').querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{closeAll();openPlace(+b.dataset.pl,true)})}
+const nearB=a=>{let b,d=1e9;prop.stacks.forEach(s=>{const e=Math.hypot(s.c[0]-a.x,s.c[1]-a.y);if(e<d){d=e;b=s}});return b.ph+'-'+b.b};
 const numT=u=>u.split('-')[1].replace(/^0+/,'');
 function marks(){if(!cells.length)return;const by={};hits.filter(h=>!floor||h.fl===floor).forEach(h=>(by[h.s]??=[]).push(h.id));const ss=sel?where[sel]?.s:-1,out=[];
  prop.stacks.forEach((s,i)=>{const on=by[i]||[];cells[i].classList.toggle('has',!!on.length);cells[i].classList.toggle('sel',i===ss);
@@ -248,8 +277,8 @@ let raf=0,pinData=[];
 const place=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint()})};
 function paint(){const w=$('world'),k=view.k;w.setAttribute('transform',`translate(${view.x} ${view.y}) scale(${k})`);w.style.setProperty('--i',1/k);
  const lab=k>=(floor?1.35:1.75);$('nums').style.display=lab?'':'none';$('lifts').style.display=k>=1.1?'':'none';$('bls').style.display=k>=.9&&!lab?'':'none';
- document.querySelectorAll('.amd').forEach(c=>c.style.display=k>=.6||c.dataset.t===st.near?'':'none');
- document.querySelectorAll('.am').forEach(t=>t.style.display=k>=1.2||(k>=.6&&['pool','dog','gym','park','office'].includes(t.dataset.t))||t.dataset.t===st.near?'':'none');
+ document.querySelectorAll('.amd').forEach(c=>c.style.display=k>=amMin(c.dataset.t)||c.classList.contains('on')?'':'none');
+ document.querySelectorAll('.am').forEach(t=>t.style.display=k>=labMin(t.dataset.t)?'':'none');
  if(lab){if(pinData.length||lastK!==-1){pinData=[];$('pins').innerHTML='';lastK=-1}return}
  if(lastK<=0||Math.abs(k/lastK-1)>.06){lastK=k;const g=[];
   hits.filter(h=>!floor||h.fl===floor).forEach(h=>{const X=h.x*k,Y=h.y*k,c=g.find(c=>Math.abs(c.X-X)<76&&Math.abs(c.Y-Y)<36);c?c.h.push(h):g.push({X,Y,h:[h]})});
@@ -271,7 +300,7 @@ function fitHits(){if(!hits.length||hits.length>60)return fitAll();const X=hits.
 function zoomAt(f,cx,cy){cancelAnimationFrame(anim);const b=box(),k=clamp(view.k*f,.18,7),r=k/view.k;cx??=b.width/2;cy??=b.height/2;view.x=cx-(cx-view.x)*r;view.y=cy-(cy-view.y)*r;view.k=k;limit();place()}
 function showStack(i,u,fly){const s=prop.stacks[i],w=where[s.u[0][0]];if(fly){document.body.classList.remove('lst');flyTo(s.c[0],s.c[1],Math.max(view.k,2.3),innerWidth<=760?.2:.5)}
  cells.forEach((c,j)=>c.classList.toggle('lit',j===i));
- const lift=prop.elevators[s.ph]?.[s.b];$('pop').hidden=false;$('pop').innerHTML=`<button class="x" data-px="1" aria-label="Close">×</button><h3>${esc(prop.phaseWord)} ${s.ph}, building ${esc(s.b)}</h3><p>Faces ${DIR[s.d]}, toward ${esc(s.view)}. ${lift===1?'Elevator building.':lift===0?'Stairs only.':''}</p>`+s.u.map(([id,f])=>{const h=homes.find(x=>x.id===id);return `<button class="fl" data-go="${id}" ${h?'':'disabled'} style="${id===u?'border-color:var(--hot)':''}"><span><b>${id}</b> · floor ${f}</span><span>${h?money(h.price)+', '+bedT(h.beds).toLowerCase():'Not listed'}</span></button>`}).join('')}
+ const lift=prop.elevators[s.ph]?.[s.b];$('pop').hidden=false;$('pop').innerHTML=`<button class="x" data-px="1" aria-label="Close">×</button><h3>${esc(prop.phaseWord)} ${s.ph}, building ${esc(s.b)}</h3><p>Faces ${DIR[s.d]}, toward ${esc(s.view)}. ${lift===1?'Elevator building.':lift===0?'Stairs only.':''}</p>`+s.u.map(([id,f])=>{const h=homes.find(x=>x.id===id);return `<button class="fl" data-go="${id}" ${h?'':'disabled'} style="${id===u?'border-color:var(--hot)':''}"><span><b>${id}</b> · floor ${f}</span><span>${h?money(h.price)+', '+bedT(h.beds).toLowerCase():'Not listed'}</span></button>`}).join('')+links(...s.c,{name:s.k==='street'?s.view:'',fl:2})}
 const inside=(p,x,y)=>{let r=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[a,b]=p[i],[c,d]=p[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)r=!r}return r};
 const mp=$('map'),pts=new Map();let moved=0,pinch=0;
 mp.addEventListener('pointerdown',e=>{if(e.target.closest('#floors,#zoom,#amb,#pop'))return;pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===1)moved=0;cancelAnimationFrame(anim);pinch=0});
@@ -280,13 +309,14 @@ addEventListener('pointermove',e=>{const o=pts.get(e.pointerId);if(!o)return;con
  else{pts.set(e.pointerId,[e.clientX,e.clientY]);moved=99;const[a,b]=[...pts.values()],D=Math.hypot(a[0]-b[0],a[1]-b[1]),r=box();if(pinch)zoomAt(D/pinch,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top);pinch=D}});
 const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);pinch=0;mp.classList.remove('drag');
  if(e.type==='pointerup'&&moved<5&&!pts.size){const pin=e.target.closest?.('.pin');if(pin){const p=pinData[+pin.dataset.i];if(p.h.length===1)openHome(p.h[0].id);else{const X=p.h.map(h=>h.x),Y=p.h.map(h=>h.y),w=Math.max(...X)-Math.min(...X)+Math.max(...Y)-Math.min(...Y);w<14?flyTo(p.x,p.y,2.4):fitBox(Math.min(...X)-20,Math.min(...Y)-20,Math.max(...X)+20,Math.max(...Y)+20,2.4)}return}
-  const r=box(),x=(e.clientX-r.left-view.x)/view.k,y=(e.clientY-r.top-view.y)/view.k,i=prop.stacks.findIndex(s=>inside(s.pts,x,y));if(i>=0)showStack(i);else hidePop()}};
+  const r=box(),x=(e.clientX-r.left-view.x)/view.k,y=(e.clientY-r.top-view.y)/view.k,am=e.target.closest?.('.amd');if(am)return openPlace(+am.dataset.p);const i=prop.stacks.findIndex(s=>inside(s.pts,x,y));if(i>=0)return showStack(i);
+  if(e.target.closest?.('.land,.grn,.wat')){let b=-1,d=95;prop.amenities.forEach((a,j)=>{if(['mail','trash','entry','wc','laundry','package'].includes(a.t))return;const D=Math.hypot(a.x-x,a.y-y);if(D<d){d=D;b=j}});if(b>=0)return openPlace(b)}hidePop()}};
 const hidePop=()=>{$('pop').hidden=true;cells.forEach(c=>c.classList.remove('lit'))};
 addEventListener('pointerup',up);addEventListener('pointercancel',up);
 $('pins').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const p=pinData[+e.target.dataset.i];if(p){e.preventDefault();p.h.length===1?openHome(p.h[0].id):flyTo(p.x,p.y,view.k*2)}}});
 mp.addEventListener('wheel',e=>{if(e.target.closest('#pop'))return;e.preventDefault();const r=box();zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016)),e.clientX-r.left,e.clientY-r.top)},{passive:false});
 mp.addEventListener('dblclick',e=>{if(e.target.closest('button'))return;const r=box();zoomAt(1.8,e.clientX-r.left,e.clientY-r.top)});
-$('zi').onclick=()=>zoomAt(1.5);$('zo').onclick=()=>zoomAt(1/1.5);$('zf').onclick=()=>fitAll();$('amb').onclick=()=>{showAm=!showAm;amen();place()};
+$('zi').onclick=()=>zoomAt(1.5);$('zo').onclick=()=>zoomAt(1/1.5);$('zf').onclick=()=>fitAll();$('amb').onclick=placeList;
 $('pop').addEventListener('click',e=>{const b=e.target.closest('button');if(b?.dataset.px)hidePop();else if(b?.dataset.go)openHome(b.dataset.go,false)});
 function floorsUI(){$('floors').innerHTML=`<select id="fsel" aria-label="Floor">${[0,5,4,3,2,1].map(f=>`<option value="${f}" ${f===floor?'selected':''}>${f?'Floor '+f:'All floors'}</option>`).join('')}</select><span>Floor</span>`+[0,5,4,3,2,1].map(f=>`<button data-f="${f}" aria-pressed="${floor===f}">${f||'All'}</button>`).join('')}
 $('floors').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;floor=+b.dataset.f;floorsUI();marks()});
@@ -346,15 +376,16 @@ function tog(){$('toggle').textContent=document.body.classList.contains('lst')?'
 function head(){$('pname').textContent=settings.name||prop.name;$('pcity').textContent=prop.city+' · Concept demo';foot()}
 function update(){bar();renderList();marks();amen();tray();tog();if(sel){const h=homes.find(x=>x.id===sel);h?drawDetail(h):closeHome()}}
 function save(u){saved.has(u)?saved.delete(u):saved.add(u);keep();bar();document.querySelectorAll(`[data-save="${CSS.escape(u)}"]`).forEach(b=>b.setAttribute('aria-pressed',saved.has(u)));lastK=0;place();if(st.savedOnly)update()}
+function hidePlan(k){const on=!st.hide.includes(k);st.hide=flip(st.hide,k);if(on&&st.plan===k)st.plan='';const n=homes.filter(h=>h.plan===k).length;if(on&&sel&&homes.find(h=>h.id===sel)?.plan===k)closeHome();update();toast(on?`Plan ${k} hidden${n?`, ${plural(n,'unit')} removed`:''}. Clear it from the filters above to undo.`:`Plan ${k} is back`)}
 function comp(u){if(cmp.includes(u))cmp=cmp.filter(x=>x!==u);else if(cmp.length>=4)return toast('Four at a time. Remove one first.');else cmp.push(u);keep();tray();document.querySelectorAll(`[data-cmp="${CSS.escape(u)}"]`).forEach(b=>b.setAttribute('aria-pressed',cmp.includes(u)))}
 $('side').addEventListener('click',e=>{const b=e.target.closest('button'),d=b?.dataset||{},c=e.target.closest('.home');
- if(d.desk)return desk();if(d.save)return save(d.save);if(d.cmp)return comp(d.cmp);if(d.back)return closeHome();if(d.ask)return ask([homes.find(h=>h.id===d.ask)]);
+ if(d.desk)return desk();if(d.hide)return hidePlan(d.hide);if(d.save)return save(d.save);if(d.cmp)return comp(d.cmp);if(d.back)return closeHome();if(d.ask)return ask([homes.find(h=>h.id===d.ask)]);
  if(d.map){document.body.classList.remove('lst','det');tog();const h=homes.find(x=>x.id===d.map);requestAnimationFrame(()=>{flyTo(h.x,h.y,2.8,innerWidth<=760?.2:.5);if(innerWidth<=760)showStack(h.s,h.id)});return}
  if(d.pet){pets=clamp(pets+ +d.pet,0,4);return cost(homes.find(h=>h.id===sel))}
- if(d.same){st={...Z(),plan:d.same,sort:st.sort,nice:st.nice};closeHome();update();fitHits();return}
+ if(d.same){st={...Z(),plan:d.same,sort:st.sort,nice:st.nice,hide:st.hide,hideT:st.hideT};closeHome();update();fitHits();return}
  if(d.clear){st={...Z(),sort:st.sort};update();return}
  if(b?.id==='tabh'||b?.id==='tabp'){tab=b.id==='tabp'?'plans':'homes';renderList();return}
- if(c?.dataset.plan){tab='homes';st={...Z(),plan:c.dataset.plan,sort:st.sort};update();fitHits();return}
+ if(c?.dataset.plan){tab='homes';st={...Z(),plan:c.dataset.plan,sort:st.sort,hide:st.hide,hideT:st.hideT};update();fitHits();return}
  if(c)openHome(c.dataset.u)});
 $('side').addEventListener('keydown',e=>{if(e.target.matches('.home')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.target.click()}});
 const hov=(u,on)=>{const i=where[u]?.s;if(i==null)return;cells[i]?.classList.toggle('hov',on);pinData.forEach((p,j)=>{if(p.h.some(h=>h.id===u))$('pins').children[j]?.classList.toggle('hov',on)})};
@@ -363,7 +394,7 @@ $('bar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 $('chips').addEventListener('click',e=>{const d=e.target.closest('button')?.dataset;if(!d)return;if(d.c)st={...Z(),sort:st.sort};else if(d.n)st.nice=st.nice.filter(x=>x!==d.n);else chipFns[+d.i]?.();update()});
 $('sort').onchange=e=>{st.sort=e.target.value;update()};$('veil').onclick=closeAll;$('toggle').onclick=()=>{document.body.classList.toggle('lst');tog()};
 $('tray').addEventListener('click',e=>{const d=e.target.closest('button')?.dataset;if(d?.cc){cmp=[];keep();update()}if(d?.co)compare()});
-$('bquiz').onclick=()=>{qz=0;qs={...Z(),beds:[...st.beds],max:st.max,to:st.to,feat:[...st.feat],nice:[...st.nice]};quiz()};
+$('bquiz').onclick=()=>{qz=0;qs={...Z(),hide:st.hide,hideT:st.hideT,beds:[...st.beds],max:st.max,to:st.to,feat:[...st.feat],nice:[...st.nice]};quiz()};
 $('bsaved').onclick=()=>compare(homes.filter(h=>saved.has(h.id)),'Saved units');$('bdesk').onclick=desk;
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('veil').hidden)closeAll();else if(!$('pop').hidden)hidePop();else if(sel)closeHome()}});
 const route=()=>{const m=location.hash.match(/^#home-([\d-]+)$/);if(m&&m[1]!==sel&&homes.some(h=>h.id===m[1]))openHome(m[1])};addEventListener('hashchange',route);
