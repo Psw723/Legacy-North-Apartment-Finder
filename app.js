@@ -402,7 +402,7 @@ $('tray').addEventListener('click',e=>{const d=e.target.closest('button')?.datas
 $('bquiz').onclick=()=>{qz=0;qs={...Z(),hide:st.hide,hideT:st.hideT,beds:[...st.beds],max:st.max,to:st.to,feat:[...st.feat],nice:[...st.nice]};quiz()};
 $('bsaved').onclick=()=>compare(homes.filter(h=>saved.has(h.id)),'Saved units');$('bdesk').onclick=desk;
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('veil').hidden)closeAll();else if(!$('pop').hidden)hidePop();else if(sel)closeHome()}});
-const route=()=>{const m=location.hash.match(/^#home-([\d-]+)$/);if(m&&m[1]!==sel&&homes.some(h=>h.id===m[1]))openHome(m[1])};addEventListener('hashchange',route);
+const route=()=>{const m=location.hash.match(/^#(?:home|unit)-([\d-]+)$/);if(!m||m[1]===sel)return;if(homes.some(h=>h.id===m[1]))openHome(m[1]);else if(where[m[1]])showStack(where[m[1]].s,m[1],true)};addEventListener('hashchange',route);
 addEventListener('claude:export',e=>e.detail.setRows('#list',homes.map(h=>({Unit:h.id,Price:money(h.price),Beds:bedT(h.beds),Baths:h.baths??'',SqFt:h.sf,Plan:h.plan,Finish:h.premier?'Premier':'Classic',Ready:h.date,Building:placeT(h),Floor:h.fl,Faces:h.view,Saved:saved.has(h.id)?'Yes':''}))));
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({st,sel,floor,tab}));
 async function start(old={}){
