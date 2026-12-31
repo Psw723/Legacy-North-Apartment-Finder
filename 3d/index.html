@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Property map finder in 3D</title>
+<meta name="claude:search" content="An interactive leasing map for an apartment community. Renters filter units by size, price, move-in date, features, floor, view and distance to amenities, and see them on a 3D model of the community. Includes a guided chooser, side-by-side compare, a shortlist, and a leasing desk where staff update prices and availability. Similar to an apartment availability map or a seat picker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/3d/3d.css">
+</head>
+<body>
+<header id="top">
+ <div class="brand"><b id="pname">Unit finder</b><span id="pcity"></span></div>
+ <div class="search"><input id="q" type="search" autocomplete="off" placeholder="Try “2 bed under 1800 with balcony” or a unit number" aria-label="Search units"><div id="sug" hidden></div></div>
+ <nav><a id="flat" href="/" aria-label="2D map" onclick="this.href='/'+location.hash">2D<span>&nbsp;map</span></a><button id="bquiz" class="solid">Help me choose</button><button id="bsaved">Saved <b id="nsaved">0</b></button><button id="bdesk">Leasing desk</button></nav>
+</header>
+<div id="bar">
+ <div class="seg" role="group" aria-label="Bedrooms" id="qbeds"></div>
+ <button class="pill" data-sec="plans">Floor plans</button>
+ <button class="pill" data-sec="price">Price</button>
+ <button class="pill" data-sec="date">Move-in</button>
+ <button class="pill" data-sec="home">Unit</button>
+ <button class="pill" data-sec="loc">Location</button>
+ <button class="pill" data-sec="nice">Nice to have</button>
+ <button class="pill all" data-sec="*">All filters <b id="nf"></b></button>
+</div>
+<div id="chips"></div>
+<main>
+ <section id="side">
+  <div id="listv">
+   <div class="lh"><h1 id="count">Loading units…</h1>
+    <select id="sort" aria-label="Sort units"><option value="match">Best match</option><option value="price">Lowest price</option><option value="pricehi">Highest price</option><option value="date">Soonest move-in</option><option value="size">Largest</option><option value="psf">Lowest price per sq ft</option></select></div>
+   <div class="tabs" role="group" aria-label="Show"><button id="tabh" aria-pressed="true">Units</button><button id="tabp" aria-pressed="false">Floor plans</button></div>
+   <div id="list"></div>
+   <footer id="foot"></footer>
+  </div>
+  <article id="detail" hidden></article>
+ </section>
+ <section id="map" aria-label="3D site map">
+  <div id="stage"></div><div id="tags"></div><div id="pins" hidden></div>
+  <div id="help">Drag to move, scroll to zoom, right-drag to turn</div>
+  <button id="exit" class="solid">Leave the window</button>
+  <div id="floors" role="group" aria-label="Floor"></div>
+  <div id="zoom"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="zf" aria-label="Show whole map">Fit</button></div>
+  <button id="amb" aria-pressed="true">Amenities</button>
+  <div id="nav" role="group" aria-label="Direction">
+   <button class="t" id="tl45" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5"/><path d="M4 10h10a5 5 0 0 1 5 5v3"/></svg></button>
+   <button id="north" aria-label="Compass. Press to face north, drag to turn" title="Press to face north, drag to turn"><span id="dial"><svg viewBox="0 0 92 92"><path d="M46 27 52 46H40Z" fill="var(--hot)"/><path d="M46 65 40 46H52Z" fill="var(--soft)"/></svg><b class="dn">N</b><b class="de">E</b><b class="ds">S</b><b class="dw">W</b></span></button>
+   <button class="t" id="tr45" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="m15 5 5 5-5 5"/><path d="M20 10H10a5 5 0 0 0-5 5v3"/></svg></button>
+   <span id="face"></span></div>
+  <button id="sunb" aria-expanded="false" aria-controls="dock">Sunlight</button>
+  <div id="dock"><label><span id="tl"></span><input type="range" id="time" min="6.5" max="20" step="0.1" value="10.5" aria-label="Time of day"></label>
+   <select id="mon" aria-label="Month"><option value="1">January</option><option value="3">March</option><option value="6" selected>June</option><option value="10">October</option></select><button id="tour">Fly over</button></div>
+  <div id="cred">Streets and nearby buildings © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></div>
+  <div id="load"><strong>Building the 3D map</strong><progress id="lbar" max="100" value="4"></progress><span id="msg">Loading the site plan</span></div>
+  <div id="pop" hidden></div>
+ </section>
+</main>
+<button id="toggle">Show list</button>
+<div id="tray" hidden></div>
+<div id="veil" hidden></div>
+<div id="panel" role="dialog" aria-modal="true" aria-label="Filters" hidden></div>
+<div id="modal" role="dialog" aria-modal="true" hidden></div>
+<div id="toast" role="status" hidden></div>
+<script>
+/* Tells app.js to use the 3D map. Calls made before the model is ready wait in q. */
+window.FINDER={root:'/',units:'/3d/units.json',q:[],api:null,do(n,...a){this.api?this.api[n](...a):this.q.push([n,a])}};
+window.fail3d=()=>{const l=document.getElementById('load');if(l&&!window.READY)l.innerHTML='<strong>The 3D map could not start here</strong><span>The list and filters still work.</span><a href="/">Open the 2D map</a>'};
+</script>
+<script src="/app.js"></script>
+<script type="module">import('/3d/world.js').catch(e=>{console.error(e);window.fail3d()})</script>
+</body>
+</html>

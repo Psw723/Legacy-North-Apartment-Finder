@@ -1,0 +1,35 @@
+/* 3D page only. Everything else comes from app.css. */
+#flat{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid #ffffff55;border-radius:10px;color:#fff;text-decoration:none;white-space:nowrap}#flat:hover{border-color:#fff}
+#map{cursor:default;background:#a9c3d8}
+#stage,#stage canvas{position:absolute;inset:0;display:block;touch-action:none;outline:none}#stage canvas:focus-visible{outline:3px solid var(--hot);outline-offset:-3px}
+#tags{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+#tags button{position:absolute;left:0;top:0;touch-action:none;pointer-events:auto;white-space:nowrap;will-change:transform;min-height:30px;box-shadow:0 2px 6px #0005;font-size:14px;font-weight:600;padding:0 9px;border-radius:15px}
+#tags .u{background:light-dark(#35297a,#a99cf5);color:light-dark(#fff,#17132f);border:2px solid light-dark(#fff,#15171c)}
+#tags .u::after{content:"";position:absolute;inset:-7px -4px}
+#tags .u:hover,#tags .u.on{background:#d94a22;color:#fff;z-index:5}#tags .sv{outline:3px solid light-dark(#f7b8a5,#ff9270)}
+#tags .a{display:flex;align-items:center;gap:5px;font-weight:500;font-size:13px;background:var(--bg);border:1px solid var(--line);padding:0 9px 0 6px;min-height:28px}#tags .a[hidden]{display:none}
+#tags .a svg{width:17px;height:17px;fill:none;stroke:var(--good);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}#tags .a[data-t=pool] svg{stroke:light-dark(#1d6f9f,#7cc6ec)}#tags .a.on{background:var(--hot);color:#fff}#tags .a.on svg{stroke:#fff}
+#floors,#zoom,#amb,#nav,#dock,#sunb,#exit{z-index:4}
+#help{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:3;background:#111c;color:#fff;border-radius:20px;padding:7px 14px;font-size:14px;pointer-events:none;transition:opacity .6s;white-space:nowrap}
+#exit{position:absolute;left:50%;top:14px;transform:translateX(-50%);box-shadow:0 6px 28px #0004;display:none;white-space:nowrap}
+#map.look #exit{display:block}#map.look :is(#help,#floors,#amb,#dock,#sunb,#pop){display:none}
+#nav{position:absolute;right:12px;top:66px;display:grid;grid-template-columns:44px 92px 44px;align-items:center;justify-items:center;gap:4px}
+#nav .t{width:44px;height:44px;border:0;padding:0;border-radius:50%;box-shadow:0 2px 8px #0003;display:grid;place-items:center}#nav .t svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#north{width:92px;height:92px;padding:0;border:0;border-radius:50%;box-shadow:0 2px 10px #0004;touch-action:none;position:relative}
+#dial{position:absolute;inset:0}#dial svg{position:absolute;inset:0;width:100%;height:100%}#dial b{position:absolute;width:24px;height:24px;display:grid;place-items:center;font-size:15px;line-height:1}
+#dial .dn{left:34px;top:4px;color:var(--hot);font-size:18px}#dial .de{right:4px;top:34px}#dial .ds{left:34px;bottom:4px}#dial .dw{left:4px;top:34px}
+#face{grid-column:1/-1;background:var(--bg);border-radius:16px;padding:3px 12px;font-size:14px;box-shadow:0 2px 8px #0003;white-space:nowrap}
+#dock{position:absolute;left:12px;bottom:28px;display:flex;gap:8px 12px;align-items:center;background:var(--bg);border-radius:12px;box-shadow:0 2px 8px #0003;padding:8px 12px}
+#dock label{display:grid;font-size:14px;width:150px}#dock input{padding:0;min-height:26px;border:0;background:none;accent-color:var(--brand);width:100%}#sunb{display:none}
+#cred{position:absolute;left:12px;bottom:5px;font-size:12px;color:#fff;text-shadow:0 0 4px #000,0 0 2px #000;z-index:1}#cred a{color:inherit}
+#load{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:#20303c;color:#fff;z-index:7;text-align:center;padding:20px}#load strong{font-size:21px}#load progress{width:220px;accent-color:#a99cf5}#load a{color:#fff}
+@media(max-width:1240px){#dock select{display:none}#pop{bottom:96px}}
+@media(max-width:1020px){#flat{padding:0 10px}}
+@media(max-width:760px){
+ #flat{min-height:40px;padding:0 10px;font-size:14px}
+ #help{top:auto;bottom:136px}
+ #nav{grid-template-columns:76px}#nav .t{display:none}#north{width:76px;height:76px}#dial{transform-origin:50% 50%}#dial b{width:22px;height:22px;font-size:13px}#dial .dn{left:27px;top:2px;font-size:16px}#dial .de{right:2px;top:27px}#dial .ds{left:27px;bottom:2px}#dial .dw{left:2px;top:27px}#face{font-size:13px;padding:2px 9px;justify-self:end}
+ #flat span{display:none}#flat{padding:0 9px}#top nav{gap:5px}#top nav button{padding:0 9px}
+ #sunb{display:block;position:absolute;left:12px;bottom:78px;box-shadow:0 2px 8px #0003}#dock{display:none;bottom:130px;right:70px}#dock.open{display:flex}#dock label{flex:1;width:auto}
+ #pop{bottom:78px;z-index:8}
+}

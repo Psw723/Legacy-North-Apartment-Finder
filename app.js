@@ -1,6 +1,8 @@
 /* Property map finder. The property (map, buildings, fees, amenities) is property.json; plans and starting availability are units.json.
    Staff edits are stored in the shared database, collection "units", one document per unit, laid over units.json. */
 {
+/* A page can set window.FINDER to use another map layer (the 3D page does). Without it, this is the drawn map. */
+const F3=window.FINDER||null,ROOT=F3?.root||'';
 const $=i=>document.getElementById(i),esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'$'+Math.round(n).toLocaleString('en-US'),sum=a=>a.reduce((x,y)=>x+y,0),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -108,7 +110,7 @@ function bar(){keep();
  $('nsaved').textContent=saved.size;$('sort').value=st.sort}
 
 /* ---------- list ---------- */
-const pic=h=>h.img?`<img class="pic" loading="lazy" src="plans/${esc(h.plan)}.webp" alt="">`:'<div class="pic nopic">No drawing</div>';
+const pic=h=>h.img?`<img class="pic" loading="lazy" src="${ROOT}plans/${esc(h.plan)}.webp" alt="">`:'<div class="pic nopic">No drawing</div>';
 const heart=h=>`<button class="ic" data-save="${esc(h.id)}" aria-pressed="${saved.has(h.id)}" aria-label="Save ${esc(h.id)}">${HEART}</button>`;
 const cbtn=h=>`<button class="ic" data-cmp="${esc(h.id)}" aria-pressed="${cmp.includes(h.id)}" aria-label="Compare ${esc(h.id)}" title="Compare">${CMP}</button>`;
 function early(h){const g=st.from?day(st.from)-Math.max(day(h.date),day(today)):0;return g>14?g:0}
@@ -132,7 +134,7 @@ function foot(){$('foot').innerHTML=`<p>${asOf()} Prices change daily and are no
 let pets=0;
 function openHome(u,fly=true){const h=homes.find(x=>x.id===u);if(!h){toast(`${u} isn't available right now`);return}
  sel=u;pets=0;$('listv').hidden=true;$('detail').hidden=false;document.body.classList.add('det');if(matchMedia('(max-width:760px)').matches)document.body.classList.add('lst');
- $('pop').hidden=true;drawDetail(h);$('side').scrollTop=0;marks();if(fly)flyTo(h.x,h.y,Math.max(view.k,2.3));
+ $('pop').hidden=true;drawDetail(h);$('side').scrollTop=0;marks();if(fly)F3?F3.do('unit',u):flyTo(h.x,h.y,Math.max(view.k,2.3));
  try{history.replaceState(null,'','#home-'+u)}catch(e){}}
 function closeHome(){sel=null;$('listv').hidden=false;$('detail').hidden=true;document.body.classList.remove('det');marks();try{history.replaceState(null,'','#')}catch(e){}}
 function drawDetail(h){const f={...prop.fees,...settings.fees},p=plans[h.plan],same=homes.filter(x=>x.plan===h.plan&&x.id!==h.id).length;
@@ -140,8 +142,8 @@ function drawDetail(h){const f={...prop.fees,...settings.fees},p=plans[h.plan],s
  $('detail').innerHTML=`<div class="dh"><button data-back="1">Back to list</button><span style="display:flex;gap:6px">${heart(h)}${cbtn(h)}</span></div>
  <div class="dt"><h2>${esc(h.id)}</h2><b>${money(h.price)} <small>a month</small></b></div>
  <p style="margin:4px 0">${bedT(h.beds)}${h.baths?', '+plural(h.baths,'bath'):''} · ${h.sf.toLocaleString()} sq ft · ${readyT(h)}</p>
- ${h.img?`<img class="plan" src="plans/${esc(h.plan)}.webp" alt="Floor plan ${esc(h.plan)}"><p class="cap">Plan ${esc(h.plan)}. This unit may be a mirror image.</p>`:'<p class="note">No drawing on file for this plan.</p>'}
- <div class="cta"><button class="solid" data-ask="${esc(h.id)}">Copy a tour request</button><button data-map="${esc(h.id)}">Show on map</button></div>
+ ${h.img?`<img class="plan" src="${ROOT}plans/${esc(h.plan)}.webp" alt="Floor plan ${esc(h.plan)}"><p class="cap">Plan ${esc(h.plan)}. This unit may be a mirror image.</p>`:'<p class="note">No drawing on file for this plan.</p>'}
+ <div class="cta"><button class="solid" data-ask="${esc(h.id)}">Copy a tour request</button><button data-map="${esc(h.id)}">Show on map</button>${F3?`<button data-win="${esc(h.id)}">Look out the window</button>`:''}</div>
  ${st.nice.length||must.length?`<h3>How it fits</h3><ul class="ck">${must.map(m=>`<li>${esc(m)}</li>`).join('')}${st.nice.map(k=>`<li class="${NICE[k][1](h)?'':'no'}">${esc(NICE[k][0])}${NICE[k][1](h)?'':': no'}</li>`).join('')}</ul>`:''}
  <h3>The unit</h3><dl><dt>Finish</dt><dd>${h.premier?'Premier, renovated':'Classic'}</dd><dt>Kitchen</dt><dd>${esc(KIT[h.kitchen]||'Ask leasing')}</dd><dt>Balcony</dt><dd>${h.balcony?'Yes':'Not on the plan'}</dd><dt>Laundry</dt><dd>${h.wd?'Washer and dryer spot in the unit':h.wd===0?'None on the plan, shared laundry rooms on site':'Ask leasing'}</dd>${h.den?'<dt>Den</dt><dd>Yes</dd>':''}${h.extra?`<dt>Also</dt><dd>${esc(h.extra)}</dd>`:''}</dl>
  <h3>Where it is</h3><dl><dt>Building</dt><dd>${esc(placeT(h))}</dd><dt>Floor</dt><dd>${h.fl}${h.top?', top floor':''}</dd><dt>Getting up</dt><dd>${h.fl===1?'Ground floor':h.lift===1?'Elevator in the building':h.lift===0?'Stairs only, no elevator on the map':'Ask leasing. The nearest elevator is in the next building.'}</dd><dt>Faces</dt><dd>${esc(DIR[h.d][0].toUpperCase()+DIR[h.d].slice(1))}, toward ${esc(h.view)}</dd><dt>Light</dt><dd>${esc(h.sun.map(x=>SUN[x]).join(', '))}</dd></dl>${unitLinks(h)}
@@ -160,7 +162,7 @@ let sec='*';
 const cnt=o=>run({...st,...o}).length,flip=(a,v)=>a.includes(v)?a.filter(x=>x!==v):[...a,v];
 function opt(key,v,label,arr=true){const on=arr?st[key].includes(v):st[key]===v,n=cnt({[key]:arr?(on?st[key]:key==='feat'?[...st[key],v]:[v]):v});
  return `<button data-k="${key}" data-v="${esc(v)}" ${arr?'data-a="1"':''} aria-pressed="${on}">${esc(label)}<small>${n}</small></button>`}
-function planPick(){const all=Object.keys(plans),n=k=>homes.filter(h=>h.plan===k).length,ty=k=>st.hideT.some(x=>PTYPE[x][2](plans[k])),btn=(k,c)=>{const p=plans[k],off=st.hide.includes(k)||ty(k);return`<button class="pc${off?' off':''}" data-k="hide" data-a="1" data-v="${k}" aria-pressed="${off}" ${ty(k)&&!st.hide.includes(k)?'disabled':''} aria-label="${off?'Show':'Hide'} plan ${k}, ${p.sf} square feet, ${c} open">${p.img?`<img src="plans/${esc(k)}.webp" alt="" loading="lazy">`:'<i></i>'}<b>${k}</b><small>${p.sf.toLocaleString()} sq ft</small><small>${c?c+' open':'None open'}</small><em>${off?'Hidden':'Hide'}</em></button>`};
+function planPick(){const all=Object.keys(plans),n=k=>homes.filter(h=>h.plan===k).length,ty=k=>st.hideT.some(x=>PTYPE[x][2](plans[k])),btn=(k,c)=>{const p=plans[k],off=st.hide.includes(k)||ty(k);return`<button class="pc${off?' off':''}" data-k="hide" data-a="1" data-v="${k}" aria-pressed="${off}" ${ty(k)&&!st.hide.includes(k)?'disabled':''} aria-label="${off?'Show':'Hide'} plan ${k}, ${p.sf} square feet, ${c} open">${p.img?`<img src="${ROOT}plans/${esc(k)}.webp" alt="" loading="lazy">`:'<i></i>'}<b>${k}</b><small>${p.sf.toLocaleString()} sq ft</small><small>${c?c+' open':'None open'}</small><em>${off?'Hidden':'Hide'}</em></button>`};
  const hid=st.hide.length||st.hideT.length;
  return`<h2>Hide floor plans</h2><p class="n">Tap anything you don't want. Tap again to bring it back.</p>${st.plan?`<p class="n">You're viewing plan ${esc(st.plan)} only, so hidden plans don't apply right now.</p>`:''}<h3>Whole types</h3><div class="opts hid">${Object.keys(PTYPE).filter(k=>Object.values(plans).some(PTYPE[k][2])).map(k=>`<button data-k="hideT" data-a="1" data-v="${k}" aria-pressed="${st.hideT.includes(k)}">${PTYPE[k][0]}</button>`).join('')}</div>${hid?'<p style="margin:12px 0 0"><button data-unhide="1">Show all floor plans</button></p>':''}${[0,1,2].map(b=>{const l=all.filter(k=>plans[k].beds===b).map(k=>[k,n(k)]).sort((x,y)=>!!y[1]-!!x[1]);return l.length?`<h3>${b?b+' bedroom':'Studio'}</h3><div class="pgrid">${l.map(x=>btn(...x)).join('')}</div>`:''}).join('')}`}
 function sections(){const bs=[...new Set(Object.values(plans).map(p=>p.beds))].sort(),prs=run({...st,min:0,max:0}).map(h=>h.price),lo=1000,hi=2100,bins=Array(22).fill(0);prs.forEach(p=>bins[clamp(Math.floor((p-lo)/50),0,21)]++);const mx=Math.max(1,...bins);
@@ -232,13 +234,13 @@ function tray(){const t=$('tray');cmp=cmp.filter(u=>homes.some(h=>h.id===u));t.h
 function compare(list=cmp.map(u=>homes.find(h=>h.id===u)).filter(Boolean),title='Compare units'){
  const rows=[['Price',h=>money(h.price),h=>h.price,1],['Size',h=>h.sf.toLocaleString()+' sq ft',h=>h.sf,-1],['Price per sq ft',h=>'$'+(h.price/h.sf).toFixed(2),h=>h.price/h.sf,1],['Ready',h=>readyT(h)],['Beds and baths',h=>bedT(h.beds)+(h.baths?', '+plural(h.baths,'bath'):'')],['Finish',h=>h.premier?'Premier, renovated':'Classic'],['Kitchen',h=>KIT[h.kitchen]||'Ask leasing'],['Balcony',h=>h.balcony?'Yes':'Not on plan',h=>h.balcony?0:1,1],['In-unit laundry',h=>h.wd?'Washer and dryer spot':'Not on plan',h=>h.wd?0:1,1],['Floor',h=>h.fl+(h.top?', top':'')],['Access',h=>h.fl===1?'Ground floor':h.lift===1?'Elevator':h.lift===0?'Stairs only':'Ask leasing',h=>h.fl===1||h.lift===1?0:1,1],['Faces',h=>h.view],['Light',h=>h.sun.map(x=>SUN[x]).join(', ')],['Pool',h=>h.near.pool.m+' min',h=>h.near.pool.m,1],['Fitness',h=>h.near.gym.m+' min',h=>h.near.gym.m,1],['Dog park or pet spa',h=>h.near.dog.m+' min',h=>h.near.dog.m,1]];
  if(st.nice.length)rows.unshift(['Nice to haves met',h=>score(h)+' of '+st.nice.length,h=>score(h),-1]);
- modal(`<div class="mh"><div><h2>${title}</h2><p>${list.length>1?'Green marks the best in each row.':''}</p></div><button data-x="1">Close</button></div>${list.length?`<div class="scroll"><table class="cmp"><tr><th></th>${list.map(h=>`<td>${h.img?`<img src="plans/${esc(h.plan)}.webp" alt="">`:''}<br><button data-go="${esc(h.id)}" style="margin-top:6px"><b>${esc(h.id)}</b></button></td>`).join('')}</tr>${rows.map(([l,f,v,s])=>{const a=v?list.map(v):[],best=v?(s>0?Math.min(...a):Math.max(...a)):0,diff=new Set(a).size>1;return `<tr><th>${l}</th>${list.map((h,i)=>`<td class="${diff&&a[i]===best?'best':''}">${esc(f(h))}</td>`).join('')}</tr>`}).join('')}</table></div><div class="cta"><button class="solid" id="askall">Copy a tour request for ${list.length===1?'it':'all '+list.length}</button></div>`:'<p>Tap the heart on any unit to keep it here.</p>'}`);
+ modal(`<div class="mh"><div><h2>${title}</h2><p>${list.length>1?'Green marks the best in each row.':''}</p></div><button data-x="1">Close</button></div>${list.length?`<div class="scroll"><table class="cmp"><tr><th></th>${list.map(h=>`<td>${h.img?`<img src="${ROOT}plans/${esc(h.plan)}.webp" alt="">`:''}<br><button data-go="${esc(h.id)}" style="margin-top:6px"><b>${esc(h.id)}</b></button></td>`).join('')}</tr>${rows.map(([l,f,v,s])=>{const a=v?list.map(v):[],best=v?(s>0?Math.min(...a):Math.max(...a)):0,diff=new Set(a).size>1;return `<tr><th>${l}</th>${list.map((h,i)=>`<td class="${diff&&a[i]===best?'best':''}">${esc(f(h))}</td>`).join('')}</tr>`}).join('')}</table></div><div class="cta"><button class="solid" id="askall">Copy a tour request for ${list.length===1?'it':'all '+list.length}</button></div>`:'<p>Tap the heart on any unit to keep it here.</p>'}`);
  if($('askall'))$('askall').onclick=()=>ask(list)}
 
 /* ---------- map ---------- */
 const view={k:.4,x:0,y:0};let cells=[],lastK=0;
 const cen=p=>{let a=0,x=0,y=0;for(let i=0;i<p.length;i++){const[q,r]=p[i],[s,t]=p[(i+1)%p.length],c=q*t-s*r;a+=c;x+=(q+s)*c;y+=(r+t)*c}return[x/(3*a),y/(3*a)]};
-function buildMap(){const m=prop.map,R=(a,c)=>a.map(r=>`<rect class="${c}" x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" rx="${r[4]||0}"/>`).join('');
+function buildMap(){if(F3){F3.icons=ICON;amen();return}const m=prop.map,R=(a,c)=>a.map(r=>`<rect class="${c}" x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" rx="${r[4]||0}"/>`).join('');
  const bl={};prop.stacks.forEach(s=>{(bl[s.ph+'|'+s.b]??=[]).push(s.c)});
  $('world').innerHTML='<defs><pattern id="stall" width="9" height="44" patternUnits="userSpaceOnUse"><path d="M0 0V15M0 29V44" stroke="var(--block)" stroke-width="1.1" opacity=".75"/></pattern></defs>'+R(m.blocks,'blk')+R(m.paving,'pav')+m.paving.map(r=>`<rect fill="url(#stall)" x="${r[0]+3}" y="${r[1]+3}" width="${r[2]-6}" height="${r[3]-6}"/><text class="pk" x="${r[0]+r[2]/2}" y="${r[1]+r[3]/2}">${Math.min(r[2],r[3])>70?'Parking':''}</text>`).join('')+R(m.courts,'crt')+R(m.green,'grn')+R(m.pools,'wat')+m.water.map(d=>`<path class="wat" d="${d}"/>`).join('')+(m.land||[]).map(([c,d,w])=>`<path class="land l-${c}" d="${d}"${w?` style="fill:none;stroke-width:${w}"`:''}/>`).join('')
  +m.streets.map(([t,x,y,a])=>`<text class="st" transform="translate(${x} ${y}) rotate(${a})">${esc(t)}</text>`).join('')
@@ -251,7 +253,7 @@ const ICON={pool:'M1 6c2-2 3-2 5 0s3 2 5 0 3-1 4 0M1 11c2-2 3-2 5 0s3 2 5 0 3-1 
 const BIG=['pool','dog','gym','park','office','sport'],SMALL=['mail','trash','entry','wc'];
 const amMin=t=>t===st.near?0:BIG.includes(t)?.6:t==='trash'||t==='entry'?1.7:SMALL.includes(t)?1.35:.95,labMin=t=>t===st.near?0:BIG.includes(t)?.6:SMALL.includes(t)?2.6:1.2;
 const short=a=>a.t==='court'?a.n.split(',')[0]:a.t==='entry'?'Entry':a.n;
-function amen(){$('ams').innerHTML=showAm?prop.amenities.map((a,i)=>`<g class="amd ${st.near===a.t?'on':''}" data-t="${a.t}" data-p="${i}" transform="translate(${a.x} ${a.y})"><g class="ic"><circle r="11"/><path transform="translate(-7 -7) scale(.875)" d="${ICON[a.t]||''}"/></g></g>`+`<text class="am" data-t="${a.t}" x="${a.x}" y="${a.y}" dy="${a.n==='Pet Spa'?'-1.3em':'2em'}">${esc(short(a))}</text>`).join(''):''}
+function amen(){if(F3)return F3.do('amen',showAm,st.near);$('ams').innerHTML=showAm?prop.amenities.map((a,i)=>`<g class="amd ${st.near===a.t?'on':''}" data-t="${a.t}" data-p="${i}" transform="translate(${a.x} ${a.y})"><g class="ic"><circle r="11"/><path transform="translate(-7 -7) scale(.875)" d="${ICON[a.t]||''}"/></g></g>`+`<text class="am" data-t="${a.t}" x="${a.x}" y="${a.y}" dy="${a.n==='Pet Spa'?'-1.3em':'2em'}">${esc(short(a))}</text>`).join(''):''}
 
 /* ---------- places, Street View ---------- */
 const geo=(x,y)=>{const g=prop.geo;return[g.lat[0]*x+g.lat[1]*y+g.lat[2],g.lng[0]*x+g.lng[1]*y+g.lng[2]]},MU=.255;/* meters per map unit */
@@ -264,14 +266,14 @@ const facing=a=>homes.filter(h=>(a.v||[]).includes(h.ph+'|'+h.view)&&(!floor||h.
 function openPlace(i,fly){const a=prop.amenities[i];if(!a)return;hidePop();document.body.classList.remove('lst');if(!showAm){showAm=true;amen()}
  const f=facing(a),h=sel&&homes.find(x=>x.id===sel),m=h&&Math.max(1,Math.round(Math.hypot(a.x-h.x,a.y-h.y)*prop.feetPerUnit*1.3/265));
  $('pop').hidden=false;$('pop').scrollTop=0;$('pop').innerHTML=`<button class="x" data-px="1" aria-label="Close">×</button><h3>${esc(a.n)}</h3>${m?`<p>About ${m} min walk from ${esc(h.id)}</p>`:''}${(a.i||[]).length?`<ul class="pl">${a.i.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${links(a.x,a.y)}${(a.v||[]).length?`<h4>${f.length?plural(f.length,'open unit')+(f.length===1?' faces':' face')+' this':'No open units face this right now'}</h4>`+f.map(x=>`<button class="fl" data-go="${esc(x.id)}"><span><b>${esc(x.id)}</b> · floor ${x.fl}</span><span>${money(x.price)}, ${bedT(x.beds).toLowerCase()}</span></button>`).join(''):''}`;
- if(fly||view.k<1.2)flyTo(a.x,a.y,Math.max(view.k,2),innerWidth<=760?.22:.35);amen();$('ams').querySelector(`[data-p="${i}"]`)?.classList.add('on');lastK=0;place()}
+ if(fly||view.k<1.2)flyTo(a.x,a.y,Math.max(view.k,2),innerWidth<=760?.22:.35);amen();$('ams')?.querySelector(`[data-p="${i}"]`)?.classList.add('on');lastK=0;place()}
 function placeList(){const G=[['Pools',['pool']],['Courtyards',['court']],['Parks and pets',['park','dog']],['Fitness and sport',['gym','sport']],['Lounges and work',['lounge','work']],['Everyday',['office','package','laundry','wc','mail']]];
  modal(`<div class="mh"><div><h2>Amenities and courtyards</h2><p>Tap one to see it on the map, what's there and which open units face it.</p></div><button data-x="1">Close</button></div><p><button id="amt">${showAm?'Hide amenities on the map':'Show amenities on the map'}</button></p><div class="places">${G.map(([n,ts])=>`<section><h3>${n}</h3>${prop.amenities.map((a,i)=>[a,i]).filter(([a])=>ts.includes(a.t)).map(([a,i])=>{const f=(a.v||[]).length?facing(a).length:0;return`<button data-pl="${i}"><span>${esc(a.n)}${a.t==='mail'||a.t==='laundry'?`<small> near building ${esc(nearB(a))}</small>`:''}</span>${f?`<small>${plural(f,'open unit')} facing</small>`:''}</button>`}).join('')}</section>`).join('')}</div>${prop.more?`<h3 style="margin-top:20px">Also listed by the property, not marked on its map</h3><ul class="pl">${prop.more.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<p class="cap">Drawn from the property's site map, website and photos. ${prop.source?`<a href="${esc(prop.source)}" target="_blank" rel="noopener">See the property's amenity photos</a>`:''}</p>`);
  $('amt').onclick=()=>{showAm=!showAm;amen();lastK=0;place();closeAll()};
  $('modal').querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{closeAll();openPlace(+b.dataset.pl,true)})}
 const nearB=a=>{let b,d=1e9;prop.stacks.forEach(s=>{const e=Math.hypot(s.c[0]-a.x,s.c[1]-a.y);if(e<d){d=e;b=s}});return b.ph+'-'+b.b};
 const numT=u=>u.split('-')[1].replace(/^0+/,'');
-function marks(){if(!cells.length)return;const by={};hits.filter(h=>!floor||h.fl===floor).forEach(h=>(by[h.s]??=[]).push(h.id));const ss=sel?where[sel]?.s:-1,out=[];
+function marks(){if(F3)return F3.do('marks',hits.filter(h=>!floor||h.fl===floor),sel,saved);if(!cells.length)return;const by={};hits.filter(h=>!floor||h.fl===floor).forEach(h=>(by[h.s]??=[]).push(h.id));const ss=sel?where[sel]?.s:-1,out=[];
  prop.stacks.forEach((s,i)=>{const on=by[i]||[];cells[i].classList.toggle('has',!!on.length);cells[i].classList.toggle('sel',i===ss);
   const us=floor?s.u.filter(x=>x[1]===floor):s.u,big=floor?' big':'',lh=6.2;
   us.forEach(([u],j)=>{const y=s.c[1]+(j-(us.length-1)/2)*lh,o=on.includes(u)||u===sel,w=floor?22:18;
@@ -279,7 +281,7 @@ function marks(){if(!cells.length)return;const by={};hits.filter(h=>!floor||h.fl
    else out.push(`<text class="num${big}${on.length?' h':''}" x="${s.c[0]}" y="${y+.2}">${numT(u)}</text>`)})});
  $('nums').innerHTML=out.join('');lastK=0;place()}
 let raf=0,pinData=[];
-const place=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint()})};
+const place=()=>{if(!raf&&!F3)raf=requestAnimationFrame(()=>{raf=0;paint()})};
 function paint(){const w=$('world'),k=view.k;w.setAttribute('transform',`translate(${view.x} ${view.y}) scale(${k})`);w.style.setProperty('--i',1/k);
  const lab=k>=(floor?1.35:1.75);$('nums').style.display=lab?'':'none';$('lifts').style.display=k>=1.1?'':'none';$('bls').style.display=k>=.9&&!lab?'':'none';
  document.querySelectorAll('.amd').forEach(c=>c.style.display=k>=amMin(c.dataset.t)||c.classList.contains('on')?'':'none');
@@ -297,18 +299,18 @@ function limit(){const b=box(),B=prop.box;view.x=clamp(view.x,b.width*.5-(B[0]+B
 let anim=0;
 function go(k,x,y,ms=420){cancelAnimationFrame(anim);const a={...view},t0=performance.now();if(matchMedia('(prefers-reduced-motion:reduce)').matches||document.hidden)ms=0;
  const f=t=>{const p=ms?clamp((t-t0)/ms,0,1):1,e=1-(1-p)**3,kk=a.k*(k/a.k)**e;const r=k===a.k?e:(kk-a.k)/(k-a.k);view.k=kk;view.x=a.x+(x-a.x)*r;view.y=a.y+(y-a.y)*r;paint();if(p<1)anim=requestAnimationFrame(f)};f(ms?t0:0)}
-function flyTo(x,y,k,at=.5){const b=box();if(!b.width)return;go(k,b.width/2-x*k,b.height*at-y*k)}
-function fitBox(x0,y0,x1,y1,mx=1.6,ms){const b=box();if(!b.width)return;const H=b.height-foot2(),k=clamp(Math.min((b.width-90)/(x1-x0),(H-70)/(y1-y0)),.2,mx);go(k,b.width/2-(x0+x1)/2*k,H/2-(y0+y1)/2*k,ms)}
+function flyTo(x,y,k,at=.5){if(F3)return F3.do('fly',x,y,k);const b=box();if(!b.width)return;go(k,b.width/2-x*k,b.height*at-y*k)}
+function fitBox(x0,y0,x1,y1,mx=1.6,ms){if(F3){hidePop();return F3.do('fit',x0,y0,x1,y1)}const b=box();if(!b.width)return;const H=b.height-foot2(),k=clamp(Math.min((b.width-90)/(x1-x0),(H-70)/(y1-y0)),.2,mx);go(k,b.width/2-(x0+x1)/2*k,H/2-(y0+y1)/2*k,ms)}
 const foot2=()=>innerWidth<=760?74:0;/* room for the list button on phones */
-const fitAll=ms=>{const B=prop.box,b=box(),H=b.height-foot2(),k=Math.min(b.width/B[2],H/B[3])*.98;if(b.width)go(k,b.width/2-(B[0]+B[2]/2)*k,H/2-(B[1]+B[3]/2)*k,ms)};
+const fitAll=ms=>{if(F3)return F3.do('home');const B=prop.box,b=box(),H=b.height-foot2(),k=Math.min(b.width/B[2],H/B[3])*.98;if(b.width)go(k,b.width/2-(B[0]+B[2]/2)*k,H/2-(B[1]+B[3]/2)*k,ms)};
 function fitHits(){if(!hits.length||hits.length>60)return fitAll();const X=hits.map(h=>h.x),Y=hits.map(h=>h.y);fitBox(Math.min(...X)-40,Math.min(...Y)-40,Math.max(...X)+40,Math.max(...Y)+40)}
-function zoomAt(f,cx,cy){cancelAnimationFrame(anim);const b=box(),k=clamp(view.k*f,.18,7),r=k/view.k;cx??=b.width/2;cy??=b.height/2;view.x=cx-(cx-view.x)*r;view.y=cy-(cy-view.y)*r;view.k=k;limit();place()}
+function zoomAt(f,cx,cy){if(F3)return F3.do('zoom',f);cancelAnimationFrame(anim);const b=box(),k=clamp(view.k*f,.18,7),r=k/view.k;cx??=b.width/2;cy??=b.height/2;view.x=cx-(cx-view.x)*r;view.y=cy-(cy-view.y)*r;view.k=k;limit();place()}
 function showStack(i,u,fly){const s=prop.stacks[i],w=where[s.u[0][0]];if(fly){document.body.classList.remove('lst');flyTo(s.c[0],s.c[1],Math.max(view.k,2.3),innerWidth<=760?.2:.5)}
- cells.forEach((c,j)=>c.classList.toggle('lit',j===i));
+ cells.forEach((c,j)=>c.classList.toggle('lit',j===i));if(F3)F3.do('lit',i,u);
  const lift=prop.elevators[s.ph]?.[s.b];$('pop').hidden=false;$('pop').innerHTML=`<button class="x" data-px="1" aria-label="Close">×</button><h3>${esc(prop.phaseWord)} ${s.ph}, building ${esc(s.b)}</h3><p>Faces ${DIR[s.d]}, toward ${esc(s.view)}. ${lift===1?'Elevator building.':lift===0?'Stairs only.':''}</p>`+s.u.map(([id,f])=>{const h=homes.find(x=>x.id===id);return `<button class="fl" data-go="${id}" ${h?'':'disabled'} style="${id===u?'border-color:var(--hot)':''}"><span><b>${id}</b> · floor ${f}</span><span>${h?money(h.price)+', '+bedT(h.beds).toLowerCase():'Not listed'}</span></button>`}).join('')+links(...s.c,{name:s.k==='street'?s.view:'',fl:2})}
 const inside=(p,x,y)=>{let r=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[a,b]=p[i],[c,d]=p[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)r=!r}return r};
 const mp=$('map'),pts=new Map();let moved=0,pinch=0;
-mp.addEventListener('pointerdown',e=>{if(e.target.closest('#floors,#zoom,#amb,#pop'))return;pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===1)moved=0;cancelAnimationFrame(anim);pinch=0});
+mp.addEventListener('pointerdown',e=>{if(F3||e.target.closest('#floors,#zoom,#amb,#pop'))return;pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===1)moved=0;cancelAnimationFrame(anim);pinch=0});
 addEventListener('pointermove',e=>{const o=pts.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];
  if(pts.size===1){moved+=Math.abs(dx)+Math.abs(dy);if(moved<5)return;mp.classList.add('drag');view.x+=dx;view.y+=dy;pts.set(e.pointerId,[e.clientX,e.clientY]);limit();place()}
  else{pts.set(e.pointerId,[e.clientX,e.clientY]);moved=99;const[a,b]=[...pts.values()],D=Math.hypot(a[0]-b[0],a[1]-b[1]),r=box();if(pinch)zoomAt(D/pinch,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top);pinch=D}});
@@ -316,11 +318,11 @@ const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);pinch=0;mp.
  if(e.type==='pointerup'&&moved<5&&!pts.size){const pin=e.target.closest?.('.pin');if(pin){const p=pinData[+pin.dataset.i];if(p.h.length===1)openHome(p.h[0].id);else{const X=p.h.map(h=>h.x),Y=p.h.map(h=>h.y),w=Math.max(...X)-Math.min(...X)+Math.max(...Y)-Math.min(...Y);w<14?flyTo(p.x,p.y,2.4):fitBox(Math.min(...X)-20,Math.min(...Y)-20,Math.max(...X)+20,Math.max(...Y)+20,2.4)}return}
   const r=box(),x=(e.clientX-r.left-view.x)/view.k,y=(e.clientY-r.top-view.y)/view.k,am=e.target.closest?.('.amd');if(am)return openPlace(+am.dataset.p);const i=prop.stacks.findIndex(s=>inside(s.pts,x,y));if(i>=0)return showStack(i);
   if(e.target.closest?.('.land,.grn,.wat')){let b=-1,d=95;prop.amenities.forEach((a,j)=>{if(['mail','trash','entry','wc','laundry','package'].includes(a.t))return;const D=Math.hypot(a.x-x,a.y-y);if(D<d){d=D;b=j}});if(b>=0)return openPlace(b)}hidePop()}};
-const hidePop=()=>{$('pop').hidden=true;cells.forEach(c=>c.classList.remove('lit'))};
+const hidePop=()=>{$('pop').hidden=true;if(F3)F3.do('lit',-1);cells.forEach(c=>c.classList.remove('lit'))};
 addEventListener('pointerup',up);addEventListener('pointercancel',up);
 $('pins').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const p=pinData[+e.target.dataset.i];if(p){e.preventDefault();p.h.length===1?openHome(p.h[0].id):flyTo(p.x,p.y,view.k*2)}}});
-mp.addEventListener('wheel',e=>{if(e.target.closest('#pop'))return;e.preventDefault();const r=box();zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016)),e.clientX-r.left,e.clientY-r.top)},{passive:false});
-mp.addEventListener('dblclick',e=>{if(e.target.closest('button'))return;const r=box();zoomAt(1.8,e.clientX-r.left,e.clientY-r.top)});
+mp.addEventListener('wheel',e=>{if(F3||e.target.closest('#pop'))return;e.preventDefault();const r=box();zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016)),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+mp.addEventListener('dblclick',e=>{if(F3||e.target.closest('button'))return;const r=box();zoomAt(1.8,e.clientX-r.left,e.clientY-r.top)});
 $('zi').onclick=()=>zoomAt(1.5);$('zo').onclick=()=>zoomAt(1/1.5);$('zf').onclick=()=>fitAll();$('amb').onclick=placeList;
 $('pop').addEventListener('click',e=>{const b=e.target.closest('button');if(b?.dataset.px)hidePop();else if(b?.dataset.go)openHome(b.dataset.go,false)});
 function floorsUI(){$('floors').innerHTML=`<select id="fsel" aria-label="Floor">${[0,5,4,3,2,1].map(f=>`<option value="${f}" ${f===floor?'selected':''}>${f?'Floor '+f:'All floors'}</option>`).join('')}</select><span>Floor</span>`+[0,5,4,3,2,1].map(f=>`<button data-f="${f}" aria-pressed="${floor===f}">${f||'All'}</button>`).join('')}
@@ -385,7 +387,8 @@ function hidePlan(k){const on=!st.hide.includes(k);st.hide=flip(st.hide,k);if(on
 function comp(u){if(cmp.includes(u))cmp=cmp.filter(x=>x!==u);else if(cmp.length>=4)return toast('Four at a time. Remove one first.');else cmp.push(u);keep();tray();document.querySelectorAll(`[data-cmp="${CSS.escape(u)}"]`).forEach(b=>b.setAttribute('aria-pressed',cmp.includes(u)))}
 $('side').addEventListener('click',e=>{const b=e.target.closest('button'),d=b?.dataset||{},c=e.target.closest('.home');
  if(d.desk)return desk();if(d.hide)return hidePlan(d.hide);if(d.save)return save(d.save);if(d.cmp)return comp(d.cmp);if(d.back)return closeHome();if(d.ask)return ask([homes.find(h=>h.id===d.ask)]);
- if(d.map){document.body.classList.remove('lst','det');tog();const h=homes.find(x=>x.id===d.map);requestAnimationFrame(()=>{flyTo(h.x,h.y,2.8,innerWidth<=760?.2:.5);if(innerWidth<=760)showStack(h.s,h.id)});return}
+ if(d.win){document.body.classList.remove('lst','det');tog();hidePop();return F3.do('window',d.win)}
+ if(d.map){document.body.classList.remove('lst','det');tog();const h=homes.find(x=>x.id===d.map);requestAnimationFrame(()=>{F3?F3.do('unit',h.id):flyTo(h.x,h.y,2.8,innerWidth<=760?.2:.5);if(innerWidth<=760)showStack(h.s,h.id)});return}
  if(d.pet){pets=clamp(pets+ +d.pet,0,4);return cost(homes.find(h=>h.id===sel))}
  if(d.same){st={...Z(),plan:d.same,sort:st.sort,nice:st.nice,hide:st.hide,hideT:st.hideT};closeHome();update();fitHits();return}
  if(d.clear){st={...Z(),sort:st.sort};update();return}
@@ -393,7 +396,7 @@ $('side').addEventListener('click',e=>{const b=e.target.closest('button'),d=b?.d
  if(c?.dataset.plan){tab='homes';st={...Z(),plan:c.dataset.plan,sort:st.sort,hide:st.hide,hideT:st.hideT};update();fitHits();return}
  if(c)openHome(c.dataset.u)});
 $('side').addEventListener('keydown',e=>{if(e.target.matches('.home')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.target.click()}});
-const hov=(u,on)=>{const i=where[u]?.s;if(i==null)return;cells[i]?.classList.toggle('hov',on);pinData.forEach((p,j)=>{if(p.h.some(h=>h.id===u))$('pins').children[j]?.classList.toggle('hov',on)})};
+const hov=(u,on)=>{if(F3)return F3.do('hover',u,on);const i=where[u]?.s;if(i==null)return;cells[i]?.classList.toggle('hov',on);pinData.forEach((p,j)=>{if(p.h.some(h=>h.id===u))$('pins').children[j]?.classList.toggle('hov',on)})};
 $('list').addEventListener('mouseover',e=>{const c=e.target.closest('[data-u]');if(c)hov(c.dataset.u,true)});$('list').addEventListener('mouseout',e=>{const c=e.target.closest('[data-u]');if(c)hov(c.dataset.u,false)});
 $('bar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.b!==undefined){st.beds=flip(st.beds,+b.dataset.b);update()}else if(b.dataset.sec)openPanel(b.dataset.sec,b)});
 $('chips').addEventListener('click',e=>{const d=e.target.closest('button')?.dataset;if(!d)return;if(d.c)st={...Z(),sort:st.sort};else if(d.n)st.nice=st.nice.filter(x=>x!==d.n);else chipFns[+d.i]?.();update()});
@@ -406,7 +409,7 @@ const route=()=>{const m=location.hash.match(/^#(?:home|unit)-([\d-]+)$/);if(!m|
 addEventListener('claude:export',e=>e.detail.setRows('#list',homes.map(h=>({Unit:h.id,Price:money(h.price),Beds:bedT(h.beds),Baths:h.baths??'',SqFt:h.sf,Plan:h.plan,Finish:h.premier?'Premier':'Classic',Ready:h.date,Building:placeT(h),Floor:h.fl,Faces:h.view,Saved:saved.has(h.id)?'Yes':''}))));
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({st,sel,floor,tab}));
 async function start(old={}){
- try{const[a,b]=await Promise.all(['property.json','units.json'].map(f=>fetch(f,{cache:'no-cache'}).then(r=>{if(!r.ok)throw f;return r.json()})));prop=a;plans=b.plans;updated=b.updated||'';b.units.forEach(u=>base[u.u]=u)}
+ try{const[a,b]=await Promise.all([ROOT+'property.json',F3?.units||'units.json'].map(f=>fetch(f,{cache:'no-cache'}).then(r=>{if(!r.ok)throw f;return r.json()})));prop=a;plans=b.plans;updated=b.updated||'';b.units.forEach(u=>base[u.u]=u)}
  catch(e){$('count').textContent='The listings did not load. Reload the page to try again.';return}
  prop.stacks.forEach((s,i)=>{s.c=cen(s.pts);const mx=Math.max(...s.u.map(u=>u[1]));s.u.forEach(([u,f])=>where[u]={s:i,x:s.c[0],y:s.c[1],fl:f,max:mx,ph:s.ph,b:s.b,d:s.d,view:s.view,k:s.k})});
  st.hide=st.hide.filter(k=>plans[k]);st.hideT=st.hideT.filter(k=>PTYPE[k]);
@@ -417,5 +420,6 @@ async function start(old={}){
  db.collection('units').onSnapshot(s=>{over={};s.docs.forEach(d=>{const v=d.data();if(v&&typeof v==='object')over[d.id]=v});rebuild();update()},()=>{});
  db.doc('settings/main').onSnapshot(s=>{if(s.exists){settings=s.data();head()}},()=>{});
 }
+if(F3)F3.on={unit:u=>{const h=homes.find(x=>x.id===u);h?openHome(u,false):showStack(where[u].s,u)},place:i=>openPlace(i),none:hidePop,left:()=>{if(sel&&innerWidth<=760)openHome(sel,false)}};
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
